@@ -140,7 +140,7 @@ export function ContentFilteringVisualizer() {
             onChange={(v) => set({ filteringStrategy: v })}
           />
           <NumberField
-            label="classifier toxicity threshold (tau)"
+            label="classifier toxicity threshold ($\tau$)"
             value={values.threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.1}

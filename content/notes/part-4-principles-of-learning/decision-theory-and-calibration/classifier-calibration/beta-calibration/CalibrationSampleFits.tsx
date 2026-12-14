@@ -169,7 +169,7 @@ export function CalibrationSampleFits() {
       title="Fitting the three calibrators to one calibration set"
       caption={
         <MathText
-          text={`A calibration set of $n$ (score, label) pairs is drawn from the situation (labels with probability $\\pi_1$, then each score from its class's beta distribution) and shown as two strips: negatives at 0, positives at 1. Left: the true posterior (ink) and the maps fitted to the set by logistic calibration (yellow), isotonic calibration (pink) and beta calibration (green). Right: the reliability diagram of each on a test set of 20,000 fresh cases, in ten equal-width bins; a calibrated map lies on the diagonal. Change the situation, the shapes, the prior, the size $n$ or the seed. The opening state is the overconfident situation of the first figure with $n = 500$ and seed 0. The fitted beta map has $a = 0.55$, $b = 0.76$, $c = -0.14$ (the truth is $0.5$, $0.5$, $0$) and follows the posterior to both ends. The logistic map flattens at 0.12 and 0.89. Isotonic calibration's end blocks predict exactly 0 and 1, so each test case in them with the other label costs about 36 nats (the log loss is clipped at machine precision), and its test log loss (0.72) is the worst of the four, above even the raw scores (0.61). The Brier score caps the cost of a confident mistake at 1: on it isotonic (0.193) ties logistic (0.193), and beta (0.189) is closest to the truth (0.187).${
+          text={`A calibration set of $n$ (score, label) pairs is drawn from the situation (labels with probability $\\pi_1$, then each score from its class's beta distribution) and shown as two strips: negatives at 0, positives at 1. Left: the true posterior (ink) and the maps fitted to the set by logistic calibration (amber), isotonic calibration (pink) and beta calibration (green). Right: the reliability diagram of each on a test set of 20,000 fresh cases, in ten equal-width bins; a calibrated map lies on the diagonal. Change the situation, the shapes, the prior, the size $n$ or the seed. The opening state is the overconfident situation of the first figure with $n = 500$ and seed 0. The fitted beta map has $a = 0.55$, $b = 0.76$, $c = -0.14$ (the truth is $0.5$, $0.5$, $0$) and follows the posterior to both ends. The logistic map flattens at 0.12 and 0.89. Isotonic calibration's end blocks predict exactly 0 and 1, so each test case in them with the other label costs about 36 nats (the log loss is clipped at machine precision), and its test log loss (0.72) is the worst of the four, above even the raw scores (0.61). The Brier score caps the cost of a confident mistake at 1: on it isotonic (0.193) ties logistic (0.193), and beta (0.189) is closest to the truth (0.187).${
             stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''
           }${job.phase === 'error' ? ` (The fit failed: ${String(job.error)}.)` : ''}`}
         />
@@ -185,12 +185,12 @@ export function CalibrationSampleFits() {
             }}
             width="auto"
           />
-          {shape('positives α₁', 'alpha1')}
-          {shape('positives β₁', 'beta1')}
-          {shape('negatives α₀', 'alpha0')}
-          {shape('negatives β₀', 'beta0')}
+          {shape('positives $\\alpha_1$', 'alpha1')}
+          {shape('positives $\\beta_1$', 'beta1')}
+          {shape('negatives $\\alpha_0$', 'alpha0')}
+          {shape('negatives $\\beta_0$', 'beta0')}
           <NumberField
-            label="prior π₁"
+            label="prior $\pi_1$"
             value={values.prior}
             onChange={(v) => set({ prior: v })}
             min={0.05}
@@ -198,7 +198,7 @@ export function CalibrationSampleFits() {
             step={0.01}
           />
           <NumberField
-            label="calibration cases n"
+            label="calibration cases $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={20}

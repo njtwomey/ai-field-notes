@@ -116,11 +116,11 @@ export function ReliabilityDiagram() {
       width="fill"
       height="auto"
       title="Reliability diagram and expected calibration error"
-      caption="A classifier reports p = σ(k·z + b) where the true probability is σ(z). Bars show the observed frequency of positives in each bin of p; diamonds show the mean prediction in the bin. Where they differ the classifier is miscalibrated. k > 1 makes it overconfident (bars flatter than the diagonal), k < 1 underconfident, and b biases every prediction. At k = 1, b = 0 the model is calibrated and the remaining ECE is sampling noise, which grows with more bins and fewer cases."
+      caption="A classifier reports $p = \sigma(kz + b)$ where the true probability is $\sigma(z)$. Blue bars show the observed frequency of positives in each bin of $p$; ink diamonds show the mean prediction in the bin. Where they differ the classifier is miscalibrated. $k > 1$ makes it overconfident (bars flatter than the diagonal), $k < 1$ underconfident, and $b$ biases every prediction. The opening $k = 2$ is overconfident. At $k = 1$, $b = 0$ the model is calibrated and the remaining ECE is sampling noise, which grows with more bins and fewer cases."
       controls={
         <>
-          <NumberField label="sharpness k" value={k} onChange={(v) => set({ k: v })} min={0.3} max={3} step={0.05} />
-          <NumberField label="bias b" value={b} onChange={(v) => set({ b: v })} min={-2} max={2} step={0.05} />
+          <NumberField label="sharpness $k$" value={k} onChange={(v) => set({ k: v })} min={0.3} max={3} step={0.05} />
+          <NumberField label="bias $b$" value={b} onChange={(v) => set({ b: v })} min={-2} max={2} step={0.05} />
           {intField('bins', bins, 3, 20, 1, (v) => set({ bins: v }))}
           {intField('cases', n, 200, 5000, 100, (v) => set({ n: v }))}
           {intField('seed', seed, 1, 30, 1, (v) => set({ seed: v }))}

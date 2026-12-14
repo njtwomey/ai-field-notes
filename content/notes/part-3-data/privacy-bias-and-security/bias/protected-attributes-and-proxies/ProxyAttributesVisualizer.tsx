@@ -101,8 +101,14 @@ export function ProxyAttributesVisualizer() {
         {
           figure: fig,
           title: 'Disparate impact ratio as proxy correlation rises',
-          x: { label: 'correlation rho = Corr(X_proxy, A)', limits: [0, 1] as [number, number] },
-          y: { label: 'disparate impact ratio P(Y=1 | A=0) / P(Y=1 | A=1)', limits: [0.4, 1.05] as [number, number] },
+          x: {
+            label: 'correlation $\\rho = \\operatorname{Corr}(X_{\\text{proxy}}, A)$',
+            limits: [0, 1] as [number, number],
+          },
+          y: {
+            label: 'disparate impact ratio $P(Y = 1 \\mid A = 0) / P(Y = 1 \\mid A = 1)$',
+            limits: [0.4, 1.05] as [number, number],
+          },
         },
       ),
     [results, t],
@@ -113,7 +119,7 @@ export function ProxyAttributesVisualizer() {
       width="fill"
       height="auto"
       title="Fairness through unawareness versus proxy feature leakage"
-      caption="Evaluating the fallacy of 'fairness through unawareness'. Merely deleting protected attribute A from training data fails to prevent discriminatory impact if remaining features X_proxy correlate with A (e.g. ZIP code, education history, credit tier). As proxy correlation rho rises, a blind model reconstructs A with coefficient of determination R² = rho², driving the disparate impact ratio below the US EEOC four-fifths threshold (0.80). Paradoxically, enforcing fair treatment requires collecting A to audit and constrain demographic parity."
+      caption="Evaluating the fallacy of 'fairness through unawareness'. Merely deleting protected attribute $A$ from training data fails to prevent discriminatory impact if remaining features $X_{\text{proxy}}$ correlate with $A$ (e.g. ZIP code, education history, credit tier). As proxy correlation $\rho$ rises, a blind model reconstructs $A$ with coefficient of determination $R^2 = \rho^2$, driving the disparate impact ratio below the US EEOC four-fifths threshold (0.80). Paradoxically, enforcing fair treatment requires collecting $A$ to audit and constrain demographic parity."
       controls={
         <>
           <Select
@@ -123,7 +129,7 @@ export function ProxyAttributesVisualizer() {
             onChange={(v) => set({ unawarenessPolicy: v })}
           />
           <NumberField
-            label="correlation between proxy feature X_proxy and protected attribute A (rho)"
+            label="correlation $\rho$ between proxy feature $X_{\text{proxy}}$ and protected attribute $A$"
             value={values.proxyCorrelation}
             onChange={(v) => set({ proxyCorrelation: v })}
             min={0.0}

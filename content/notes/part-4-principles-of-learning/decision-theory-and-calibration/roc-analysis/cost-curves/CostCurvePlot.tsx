@@ -46,7 +46,7 @@ export function CostCurvePlot() {
         ],
         {
           figure: fig,
-          x: { label: 'probability cost PC(+)', limits: [0, 1] },
+          x: { label: 'probability cost $\\mathrm{PC}(+)$', limits: [0, 1] },
           y: { label: 'normalised expected cost', limits: [0, 1] },
         },
       ),
@@ -58,10 +58,10 @@ export function CostCurvePlot() {
       width="fill"
       height="auto"
       title="Cost curves of one scoring classifier"
-      caption="Each thin line is one threshold of the classifier from the ROC convex hull figure: its normalised expected cost as the probability cost PC(+) runs from 0 to 1. The thick line is their lower envelope, the best achievable cost at each operating point; it is the dual of the ROC convex hull. The dashed lines are the trivial classifiers. Drag the vertical line to an operating point to read off the best threshold and its cost."
+      caption="Each thin line is one threshold of the classifier from the ROC convex hull figure: its normalised expected cost as the probability cost $\mathrm{PC}(+)$ runs from 0 to 1. The ink line is their lower envelope, the best achievable cost at each operating point; it is the dual of the ROC convex hull. The dashed lines are the trivial classifiers. Drag the vertical line to an operating point to read off the best threshold (orange) and its cost."
       controls={
         <NumberField
-          label="probability cost PC(+)"
+          label="probability cost $\mathrm{PC}(+)$"
           value={pc}
           onChange={(v) => set({ pc: v })}
           min={0}
@@ -88,7 +88,7 @@ export function CostCurvePlot() {
             min={0}
             max={1}
             step={0.005}
-            label="operating point PC(+)"
+            label="operating point $\mathrm{PC}(+)$"
           />
         }
       />

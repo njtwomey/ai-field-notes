@@ -137,7 +137,7 @@ export function KAnonymityVisualizer() {
       width="fill"
       height="auto"
       title="k-anonymity, l-diversity, and the curse of dimensionality in disclosure control"
-      caption="Evaluating k-anonymity and l-diversity in tabular disclosure control. While k-anonymity groups records into clusters of size >= k via attribute generalization and suppression, identical sensitive values within a cluster remain vulnerable to homogeneity attacks. Enforcing l-diversity resolves homogeneity, but as attribute dimensionality increases, Aggarwal's curse of dimensionality forces generalization hierarchies to collapse, destroying downstream machine learning utility."
+      caption="Evaluating k-anonymity and l-diversity in tabular disclosure control. While k-anonymity groups records into clusters of at least $k$ records via attribute generalization and suppression, identical sensitive values within a cluster remain vulnerable to homogeneity attacks. Enforcing l-diversity resolves homogeneity, but as attribute dimensionality increases, Aggarwal's curse of dimensionality forces generalization hierarchies to collapse, destroying downstream machine learning utility."
       controls={
         <>
           <Select

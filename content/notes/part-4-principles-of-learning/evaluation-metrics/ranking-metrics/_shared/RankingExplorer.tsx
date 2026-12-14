@@ -84,7 +84,7 @@ export function RankingExplorer() {
       width="fill"
       height="auto"
       title="One ranked list, every ranking metric"
-      caption="Each row is a retrieved document, in rank order, with a relevance grade from 0 (not relevant) to 3. Move documents up or down, change their grades, and set how many relevant documents the ranking missed entirely. Precision, recall, average precision and reciprocal rank treat any grade above 0 as relevant; NDCG uses the grades themselves. The bars show the grades, with the top k highlighted."
+      caption="Each row is a retrieved document, in rank order, with a relevance grade from 0 (not relevant) to 3. Move documents up or down, change their grades, and set how many relevant documents the ranking missed entirely. Precision, recall, average precision and reciprocal rank treat any grade above 0 as relevant; NDCG uses the grades themselves. The bars show the grades, with the top $k$ in blue and the rest in grey."
       controls={
         <>
           <NumberField

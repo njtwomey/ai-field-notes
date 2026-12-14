@@ -91,20 +91,20 @@ export function ConfusionExplorer({
       title={title}
       caption={
         caption ??
-        'Negative scores follow N(0, 1) and positive scores N(d, 1); each density is scaled by its share of the population. Cases scoring above the threshold are predicted positive. Drag the threshold, or change the prevalence and the separation d, and watch the confusion matrix for 1,000 cases and the metrics below it.'
+        'Negative scores (blue) follow $\\mathcal{N}(0, 1)$ and positive scores (orange) $\\mathcal{N}(d, 1)$; each density is scaled by its share of the population. Cases scoring above the threshold are predicted positive. Drag the threshold line, or change the prevalence and the separation $d$, and watch the confusion matrix for 1,000 cases and the metrics below it.'
       }
       controls={
         <>
           <NumberField
-            label="prevalence π"
+            label="prevalence $\pi$"
             value={pi}
             onChange={(v) => set({ pi: v })}
             min={0.01}
             max={0.5}
             step={0.01}
           />
-          <NumberField label="separation d" value={d} onChange={(v) => set({ d: v })} min={0} max={4} step={0.1} />
-          <NumberField label="threshold t" value={t} onChange={(v) => set({ t: v })} min={-3} max={6} step={0.05} />
+          <NumberField label="separation $d$" value={d} onChange={(v) => set({ d: v })} min={0} max={4} step={0.1} />
+          <NumberField label="threshold $t$" value={t} onChange={(v) => set({ t: v })} min={-3} max={6} step={0.05} />
         </>
       }
       readouts={metrics.map((k) => ({ label: METRIC_LABELS[k], value: show(m[k]) }))}

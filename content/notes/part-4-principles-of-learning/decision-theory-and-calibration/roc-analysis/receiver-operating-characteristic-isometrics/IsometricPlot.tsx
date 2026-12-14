@@ -100,12 +100,12 @@ export function IsometricPlot() {
       width="fill"
       height="auto"
       title="ROC isometrics"
-      caption="Thin lines join ROC points with equal metric value, at levels 0.1 to 0.9, for skew ratio c (negatives per positive, times the cost ratio). Accuracy isometrics are parallel with slope c. Precision isometrics all pass through the origin. F1 isometrics all pass through (−1/c, 0), off the chart to the left. Drag the classifier and change c: the slope of its isometric is the trade-off the metric makes at that point."
+      caption="Thin lines join ROC points with equal metric value, at levels 0.1 to 0.9, for skew ratio $c$ (negatives per positive, times the cost ratio). Accuracy isometrics are parallel with slope $c$. Precision isometrics all pass through the origin. F1 isometrics all pass through $(-1/c, 0)$, off the chart to the left. Drag the classifier and change $c$: the slope of its isometric (blue) is the trade-off the metric makes at that point."
       controls={
         <>
           <Select label="metric" value={state.metric} options={METRICS} onChange={(m) => set({ metric: m })} />
           <NumberField
-            label="log₂ c"
+            label="$\log_2 c$"
             value={state.logC}
             onChange={(x) => set({ logC: x })}
             min={-3}

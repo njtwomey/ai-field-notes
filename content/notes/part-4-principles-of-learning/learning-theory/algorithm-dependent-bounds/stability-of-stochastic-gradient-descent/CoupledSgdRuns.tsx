@@ -84,7 +84,7 @@ export function CoupledSgdRuns() {
             : [
                 lines([
                   {
-                    name: 'final fit on S',
+                    name: 'final fit on $S$',
                     x: [-1, 1],
                     y: line(runs.a),
                     colour: tk.muted,
@@ -92,16 +92,16 @@ export function CoupledSgdRuns() {
                     opacity: 0.7 * opacity,
                     dash: 'dashed',
                   },
-                  { name: 'final fit on S⁽¹⁾', x: [-1, 1], y: line(runs.b), colour: tk.tab0, width: 2, opacity },
+                  { name: 'final fit on $S^{(1)}$', x: [-1, 1], y: line(runs.b), colour: tk.tab0, width: 2, opacity },
                 ]),
               ]),
           points([
             { name: 'shared training points', x: data.x.subarray(1), y: data.y.subarray(1), colour: tk.tab1, size: 5 },
-            { name: 'replaced point z₁', x: [data.x[0]], y: [data.y[0]], colour: tk.muted, size: 8 },
-            { name: 'replacement z₁′', x: [zx], y: [zy], colour: tk.fg, size: 9, symbol: 'diamond' },
+            { name: 'replaced point $z_1$', x: [data.x[0]], y: [data.y[0]], colour: tk.muted, size: 8 },
+            { name: "replacement $z_1'$", x: [zx], y: [zy], colour: tk.fg, size: 9, symbol: 'diamond' },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-1, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [-1, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       )
     },
     [runs, last, opacity, data, zx, zy, tk],
@@ -114,7 +114,7 @@ export function CoupledSgdRuns() {
           : [
               lines([
                 {
-                  name: 'run on S',
+                  name: 'run on $S$',
                   x: runs.a.intercept,
                   y: runs.a.slope,
                   colour: tk.muted,
@@ -124,7 +124,7 @@ export function CoupledSgdRuns() {
                   markers: true,
                 },
                 {
-                  name: 'run on S⁽¹⁾',
+                  name: 'run on $S^{(1)}$',
                   x: runs.b.intercept,
                   y: runs.b.slope,
                   colour: tk.tab0,
@@ -147,8 +147,8 @@ export function CoupledSgdRuns() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'intercept b', ...(last < 0 ? { limits: [-1, 1] as [number, number] } : {}) },
-          y: { label: 'slope w', ...(last < 0 ? { limits: [-1, 1] as [number, number] } : {}) },
+          x: { label: 'intercept $b$', ...(last < 0 ? { limits: [-1, 1] as [number, number] } : {}) },
+          y: { label: 'slope $w$', ...(last < 0 ? { limits: [-1, 1] as [number, number] } : {}) },
         },
       ),
     [runs, last, opacity, tk],
@@ -161,7 +161,7 @@ export function CoupledSgdRuns() {
       controls={
         <>
           <NumberField
-            label="training points m"
+            label="training points $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={5}
@@ -179,7 +179,7 @@ export function CoupledSgdRuns() {
             ladder={[1, 5, 20, 50, 200]}
           />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.001}
@@ -188,7 +188,7 @@ export function CoupledSgdRuns() {
             ladder={[0.01, 0.02, 0.1, 0.3]}
           />
           <NumberField
-            label="penalty λ on (λ/2)w²"
+            label="penalty $\lambda$ on $(\lambda/2)w^2$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -202,7 +202,7 @@ export function CoupledSgdRuns() {
         { label: 'distance between final parameters', value: fmt(distance) },
         { label: 'examples visited per run', value: formatNumber(epochs * m) },
       ]}
-      caption={`Stochastic gradient descent fits a line y = wx + b by least squares (loss ½(y − wx − b)² plus (λ/2)w²) with a constant step size η, starting from w = b = 0. Left: the training points, drawn from y = sin(πx) + ε with noise standard deviation ${NOISE}. The grey point is the first example z₁; drag the large point to choose its replacement z₁′. Right: the parameters (b, w) after each epoch for the run on S (dashed) and the run on S⁽¹⁾ (solid). Both runs visit the examples in the same random order, as in the coupling argument of the stability proof, so they take identical steps except when the replaced example is visited. With the opening small step size the gap between the runs grows steadily with the number of epochs, as the bound 2L²ηT/m predicts, until it nears the distance between the two least-squares solutions. A larger η separates the runs within the first epoch, after which they jitter around those solutions. A penalty λ > 0 pulls both runs towards w = 0 and shrinks the gap. More training points make each visit to the replaced example a smaller share of the steps, so the runs stay closer.`}
+      caption={`Stochastic gradient descent fits a line $y = wx + b$ by least squares (loss $\\tfrac{1}{2}(y - wx - b)^2$ plus $(\\lambda/2)w^2$) with a constant step size $\\eta$, starting from $w = b = 0$. Left: the training points, drawn from $y = \\sin(\\pi x) + \\varepsilon$ with noise standard deviation ${NOISE}, and the final fits on $S$ (grey, dashed) and $S^{(1)}$ (blue). The orange points are shared by both samples. The grey point is the first example $z_1$; drag the ink diamond to choose its replacement $z_1'$. Right: the parameters $(b, w)$ after each epoch for the run on $S$ (grey, dashed) and the run on $S^{(1)}$ (blue, solid), with the final parameters as ink diamonds. Both runs visit the examples in the same random order, as in the coupling argument of the stability proof, so they take identical steps except when the replaced example is visited. With the opening small step size the gap between the runs grows steadily with the number of epochs, as the bound $2L^2\\eta T/m$ predicts, until it nears the distance between the two least-squares solutions. A larger $\\eta$ separates the runs within the first epoch, after which they jitter around those solutions. A penalty $\\lambda > 0$ pulls both runs towards $w = 0$ and shrinks the gap. More training points make each visit to the replaced example a smaller share of the steps, so the runs stay closer.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

@@ -68,7 +68,7 @@ export function BayesRiskEnvelope() {
       width="fill"
       height="auto"
       title="The Bayes rule takes the lowest expected loss"
-      caption="Each line is the expected loss of one action for a case whose posterior probability of being positive is $p$. The Bayes rule picks the lowest line, so the minimum expected loss (thick line) is the lower envelope of straight lines and therefore concave in $p$. Without the defer action, the two error lines cross at $p^* = c_{\mathrm{FP}} / (c_{\mathrm{FP}} + c_{\mathrm{FN}})$. Drag the vertical line to move the case's posterior; change the costs and watch the crossings move."
+      caption="Each line is the expected loss of one action for a case whose posterior probability of being positive is $p$. The Bayes rule picks the lowest line, so the minimum expected loss (ink line) is the lower envelope of straight lines and therefore concave in $p$. Without the defer action, the two error lines cross at $p^* = c_{\mathrm{FP}} / (c_{\mathrm{FP}} + c_{\mathrm{FN}})$. Drag the vertical line to move the case's posterior; change the costs and watch the crossings move."
       controls={
         <>
           <NumberField

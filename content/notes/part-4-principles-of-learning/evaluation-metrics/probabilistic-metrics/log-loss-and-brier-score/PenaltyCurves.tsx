@@ -23,13 +23,13 @@ export function PenaltyCurves() {
       cartesian(
         [
           lines([
-            { name: 'log loss −ln q', x: P, y: LOG, colour: tk.tab0, width: 2 },
-            { name: 'Brier (1 − q)²', x: P, y: BRIER, colour: tk.tab1, width: 2 },
+            { name: 'log loss $-\\ln q$', x: P, y: LOG, colour: tk.tab0, width: 2 },
+            { name: 'Brier $(1 - q)^2$', x: P, y: BRIER, colour: tk.tab1, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'probability q given to the true outcome', limits: [0, 1] },
+          x: { label: 'probability $q$ given to the true outcome', limits: [0, 1] },
           y: { label: 'penalty', limits: [0, 5] },
         },
       ),
@@ -41,7 +41,7 @@ export function PenaltyCurves() {
       width="fill"
       height="auto"
       title="How much one prediction costs"
-      caption="Each curve is the penalty for one case as a function of q, the probability the model gave to the outcome that happened. Drag q towards 0: a confident wrong prediction costs a bounded 1 under the Brier score, and an unbounded amount under log loss."
+      caption="Each curve is the penalty for one case as a function of $q$, the probability the model gave to the outcome that happened. Drag the $q$ line towards 0: a confident wrong prediction costs a bounded 1 under the Brier score, and an unbounded amount under log loss."
       readouts={[
         { label: 'q', value: formatNumber(q) },
         { label: 'log loss −ln q', value: formatNumber(-Math.log(q)) },
@@ -61,7 +61,7 @@ export function PenaltyCurves() {
               min={0.005}
               max={1}
               step={0.005}
-              label="q"
+              label="$q$"
             />
           }
         />

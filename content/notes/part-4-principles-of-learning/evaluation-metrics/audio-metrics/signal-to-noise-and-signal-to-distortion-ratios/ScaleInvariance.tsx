@@ -73,10 +73,10 @@ export function ScaleInvariance() {
       cartesian(
         [
           lines([
-            { name: 'reference s', x: SHOWN, y: REF.slice(0, 200), colour: tk.tab0, width: 2 },
-            { name: 'estimate ŝ', x: SHOWN, y: s.est.slice(0, 200), colour: tk.tab1, width: 2 },
+            { name: 'reference $s$', x: SHOWN, y: REF.slice(0, 200), colour: tk.tab0, width: 2 },
+            { name: 'estimate $\\hat{s}$', x: SHOWN, y: s.est.slice(0, 200), colour: tk.tab1, width: 2 },
             {
-              name: 'scaled target αs',
+              name: 'scaled target $\\alpha s$',
               x: SHOWN,
               y: s.target.slice(0, 200),
               colour: tk.tab2,
@@ -109,12 +109,19 @@ export function ScaleInvariance() {
       width="fill"
       height="auto"
       title="Scale invariance"
-      caption="The estimate is g·(s + a·interference + b·noise): a separated signal played back at gain g. SNR compares it with the reference as is, so a wrong gain counts as error and SNR peaks near g = 1. SI-SDR first finds the scale α that best fits the reference to the estimate and measures the error against αs, so it does not change with g at all. Drag the gain line, or raise the interference and noise to see both fall. SIR and SAR split the SI-SDR error into the interference part and the rest."
+      caption="The estimate is $g (s + a \cdot \text{interference} + b \cdot \text{noise})$: a separated signal played back at gain $g$. SNR compares it with the reference as is, so a wrong gain counts as error and SNR peaks near $g = 1$. SI-SDR first finds the scale $\alpha$ that best fits the reference to the estimate and measures the error against $\alpha s$, so it does not change with $g$ at all. Drag the gain line, or raise the interference and noise to see both fall. SIR and SAR split the SI-SDR error into the interference part and the rest."
       controls={
         <>
-          <NumberField label="gain g" value={gain} onChange={(v) => set({ gain: v })} min={0.05} max={2} step={0.01} />
           <NumberField
-            label="interference level a"
+            label="gain $g$"
+            value={gain}
+            onChange={(v) => set({ gain: v })}
+            min={0.05}
+            max={2}
+            step={0.01}
+          />
+          <NumberField
+            label="interference level $a$"
             value={interference}
             onChange={(v) => set({ interference: v })}
             min={0}
@@ -122,7 +129,7 @@ export function ScaleInvariance() {
             step={0.01}
           />
           <NumberField
-            label="noise level b"
+            label="noise level $b$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}

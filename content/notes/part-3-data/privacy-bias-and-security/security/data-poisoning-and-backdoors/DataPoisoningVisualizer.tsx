@@ -129,7 +129,7 @@ export function DataPoisoningVisualizer() {
       width="fill"
       height="auto"
       title="Data poisoning regimes: targeted backdoor triggers versus indiscriminate degradation"
-      caption="Comparing attack dynamics across data poisoning paradigms. In backdoor trojan attacks (BadNets: Gu et al. 2019), poisoning less than 1% of training data yields an Attack Success Rate (ASR) exceeding 90% whenever the trigger is present, while clean validation accuracy remains virtually unaffected (>94%). Clean-label feature collisions (Shafahi et al. 2018) evade human inspection by keeping labels correct. In contrast, indiscriminate label flipping causes immediate degradation on standard validation splits, exposing the attack."
+      caption="Comparing attack dynamics across data poisoning paradigms. In backdoor trojan attacks (BadNets: Gu et al. 2019), poisoning under 2% of the training data drives the attack success rate (ASR) on triggered inputs above 90%, while clean validation accuracy stays above 94%. Clean-label feature collisions (Shafahi et al. 2018) evade human inspection by keeping labels correct. In contrast, indiscriminate label flipping causes immediate degradation on standard validation splits, exposing the attack."
       controls={
         <>
           <Select

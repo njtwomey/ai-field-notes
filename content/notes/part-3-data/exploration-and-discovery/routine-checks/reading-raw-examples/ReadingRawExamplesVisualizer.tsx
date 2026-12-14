@@ -119,7 +119,7 @@ export function ReadingRawExamplesVisualizer() {
       width="fill"
       height="auto"
       title="What Aggregates Conceal: Diagnosing Pathologies by Reading Raw Examples"
-      caption="Summary statistics (mean, variance) conceal critical pathologies. An aggregate mean of 50.0 can represent two polarized clusters with an empty center, or a clean distribution corrupted by boundary sentinels. Inspecting raw examples at the extrema instantly unmasks the truth."
+      caption="Summary statistics such as the mean and variance conceal pathologies: two separated clusters with an empty centre, or a central peak polluted by sentinel values at the boundary. The blue curve is the feature's density and the orange points are the raw examples the chosen inspection strategy shows. Inspecting raw examples at the extrema exposes the sentinels."
       controls={
         <>
           <Select

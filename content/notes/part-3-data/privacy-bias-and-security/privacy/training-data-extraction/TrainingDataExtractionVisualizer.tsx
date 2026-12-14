@@ -13,8 +13,8 @@ const MODEL_SCALE_OPTIONS: { value: ModelScale; label: string }[] = [
 type DedupState = 'raw' | 'deduplicated'
 
 const DEDUP_STATE_OPTIONS: { value: DedupState; label: string }[] = [
-  { value: 'raw', label: 'Raw Web Crawl (Unfiltered duplicates C in [1, 50])' },
-  { value: 'deduplicated', label: 'Deduplicated Corpus (Near-dedup caps C = 1: Lee 2022)' },
+  { value: 'raw', label: 'Raw Web Crawl (Unfiltered duplicates $C \\in [1, 40]$)' },
+  { value: 'deduplicated', label: 'Deduplicated Corpus (Near-dedup caps $C = 1$: Lee 2022)' },
 ]
 
 export function TrainingDataExtractionVisualizer() {
@@ -70,7 +70,7 @@ export function TrainingDataExtractionVisualizer() {
         [
           lines([
             {
-              name: 'verbatim extraction probability curve P(extract | C)',
+              name: 'verbatim extraction probability curve $P(\\text{extract} \\mid C)$',
               x: results.cGrid,
               y: results.activeGrid,
               colour: t.tab0,
@@ -90,7 +90,7 @@ export function TrainingDataExtractionVisualizer() {
         {
           figure: fig,
           title: 'Extraction probability as a function of training duplication count',
-          x: { label: 'sequence occurrence frequency in training corpus C (duplicates)', limits: [1, 40] },
+          x: { label: 'sequence occurrence frequency in training corpus $C$ (duplicates)', limits: [1, 40] },
           y: { label: 'verbatim training data extraction probability (%)', limits: [0, 105] },
         },
       ),
@@ -102,7 +102,7 @@ export function TrainingDataExtractionVisualizer() {
       width="fill"
       height="auto"
       title="Training-data extraction: duplicate amplification and super-linear memorization"
-      caption="Evaluating training data extraction risk in large language models. The probability of extracting a verbatim training sequence scales super-linearly with its duplication count C in the pretraining corpus. Larger models (70B) memorize duplicated sequences at significantly lower thresholds. Applying MinHash deduplication caps sequence multiplicity to C=1, suppressing extraction risk by over 80%."
+      caption="Evaluating training data extraction risk in large language models. The probability of extracting a verbatim training sequence scales super-linearly with its duplication count $C$ in the pretraining corpus. Larger models (70B) memorize duplicated sequences at significantly lower thresholds. Applying MinHash deduplication caps sequence multiplicity to $C = 1$, suppressing extraction risk by over 80%."
       controls={
         <>
           <Select
@@ -118,7 +118,7 @@ export function TrainingDataExtractionVisualizer() {
             onChange={(v) => set({ dedupState: v })}
           />
           <NumberField
-            label="raw sequence duplicate count C"
+            label="raw sequence duplicate count $C$"
             value={values.duplicationCount}
             onChange={(v) => set({ duplicationCount: v })}
             min={1}

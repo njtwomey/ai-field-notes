@@ -444,8 +444,8 @@ export function ClassifierDashboard() {
           figure: fig,
           title: '1 · Decision Boundary in Feature Space',
           aspect: 'equal',
-          x: { label: 'x₁', limits: featureLimits.x },
-          y: { label: 'x₂', limits: featureLimits.y },
+          x: { label: '$x_1$', limits: featureLimits.x },
+          y: { label: '$x_2$', limits: featureLimits.y },
         },
       ),
     [surface, bayesBoundary, boundary, yFlat, px, py, featureLimits, tk],
@@ -468,7 +468,7 @@ export function ClassifierDashboard() {
           ),
           lines([
             {
-              name: 'Threshold t',
+              name: 'Threshold $t$',
               x: [threshold, threshold],
               y: [0, countTop],
               colour: tk.tab6,
@@ -664,7 +664,7 @@ export function ClassifierDashboard() {
           </ControlPanel>
         </div>
       }
-      caption="Interactive evaluation dashboard comparing model behavior across feature space, score distributions, ROC, PR, and the confusion matrix. Drag threshold handle on the score distribution or operating points on the ROC/PR curves to watch the decision boundary and confusion matrix update in unison."
+      caption="One classifier seen five ways: its decision boundary in feature space (purple; the Bayes boundary is grey and dashed), the score distributions of the two classes, the ROC curve, the precision-recall curve and the confusion matrix. Drag the threshold line on the score distributions, or the operating points on the ROC and PR curves, and the decision boundary and the confusion matrix update together."
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

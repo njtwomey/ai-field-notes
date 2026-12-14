@@ -95,7 +95,7 @@ export function HullIsoCost() {
       width="fill"
       height="auto"
       title="Iso-cost lines touch the ROC convex hull"
-      caption="The stepped line is the empirical ROC curve of 25 positives and 25 negatives; the dashed polygon is its convex hull. Every point on a straight line of slope $m = (1 - \pi) c_{\mathrm{FP}} / (\pi c_{\mathrm{FN}})$ has the same expected cost. Drag the handle to slide your iso-cost line; costs fall towards the top left. The lowest-cost line that still touches an achievable point meets the hull at a vertex (ringed). Change the prevalence $\pi$ or the cost ratio and the slope, and the optimal vertex, change."
+      caption="The stepped blue line is the empirical ROC curve of 25 positives and 25 negatives; the orange dashed polygon is its convex hull. Every point on a straight line of slope $m = (1 - \pi) c_{\mathrm{FP}} / (\pi c_{\mathrm{FN}})$ has the same expected cost. Drag the handle to slide your iso-cost line (green); costs fall towards the top left. The lowest-cost line that still touches an achievable point is the ink line, and it meets the hull at a vertex (ink point). Change the prevalence $\pi$ or the cost ratio and the slope, and the optimal vertex, change."
       controls={
         <>
           <NumberField

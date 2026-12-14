@@ -149,7 +149,7 @@ export function CorpusStatisticsVisualizer() {
       width="fill"
       height="auto"
       title="Corpus Statistics & Lexical Scaling Explorer"
-      caption="Profiling textual corpora tracks sequence length distributions, context window truncation loss, Zipfian word frequency dropoff, and Heaps law sublinear vocabulary growth."
+      caption="Profiling textual corpora tracks sequence length distributions, context window truncation loss, Zipfian word frequency dropoff, and the sublinear vocabulary growth of Heaps' law."
       controls={
         <>
           <Select
@@ -176,7 +176,7 @@ export function CorpusStatisticsVisualizer() {
             step={0.05}
           />
           <NumberField
-            label="Heaps law exponent ($\beta$)"
+            label="Heaps' law exponent ($\beta$)"
             value={heapsExponent}
             onChange={(v) => set({ heapsExponent: v })}
             min={0.35}

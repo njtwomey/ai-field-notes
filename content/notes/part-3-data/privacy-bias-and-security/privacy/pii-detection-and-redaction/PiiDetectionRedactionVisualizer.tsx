@@ -119,7 +119,7 @@ export function PiiDetectionRedactionVisualizer() {
       width="fill"
       height="auto"
       title="Automated PII detection and redaction: recall limits, residual leakage, and syntax preservation"
-      caption="Evaluating PII detection pipelines on pretraining text corpora. Because detection recall is never 100%, scaling corpus volume linearly multiplies the absolute number of leaked PII records: even an ensemble achieving 97.5% recall leaves over 1,250 real personal identities exposed per 100,000 documents. Furthermore, surrogate replacement preserves natural language perplexity, whereas hard masking ([REDACTED]) degrades syntactic dependencies."
+      caption="Evaluating PII detection pipelines on pretraining text corpora. Because detection recall is never 100%, scaling corpus volume linearly multiplies the absolute number of leaked PII records: even an ensemble achieving 97.5% recall leaves 1,250 of the 50,000 PII entities in 100,000 documents undetected. Furthermore, surrogate replacement preserves natural language perplexity, whereas hard masking ([REDACTED]) degrades syntactic dependencies."
       controls={
         <>
           <Select

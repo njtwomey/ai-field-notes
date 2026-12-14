@@ -125,7 +125,12 @@ export function SupportVectorCompression() {
             name: 'boundary, support vectors only',
           }),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [r, grid, t],
@@ -147,7 +152,7 @@ export function SupportVectorCompression() {
             step={0.01}
           />
           <NumberField
-            label="SVM penalty C"
+            label="SVM penalty $C$"
             value={C}
             onChange={(v) => set({ C: v })}
             min={0.01}
@@ -165,7 +170,7 @@ export function SupportVectorCompression() {
             ladder={[0.2, 0.5, 1, 2]}
           />
           <NumberField
-            label="training points m"
+            label="training points $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={20}
@@ -186,7 +191,7 @@ export function SupportVectorCompression() {
         },
         { label: 'test points where the two disagree', value: `${r.disagreements} of ${TEST}` },
       ]}
-      caption="A kernel SVM with a Gaussian kernel on two moons, fitted to all m training points and then refitted to its support vectors alone, the points with αᵢ > 0. The solid contour is the boundary f(x) = 0 of the full fit and the dashed contour that of the refit; they coincide. Support vectors are marked in ink. Every point outside the support set has αᵢ = 0 and margin at least 1, so the refit classifies it correctly, even when the classes overlap and some support vectors are training errors. The compression bound with k support vectors and no errors outside the set then applies. At the opening values k = 32 of m = 200, the test error is 0.035 for both fits, and the realisable compression bound with a union over k is (ln C(200, 32) + ln(200/0.05))/168 = 0.56. Lower the noise to 0.1: k falls to 13 and the bound to 0.29. Shorten the lengthscale to 0.1: the boundary wraps around individual points, k rises to 141 of 200, the test error to 0.072, and the bound passes 1. A classifier that needs most of its sample to describe it gets no guarantee from compression."
+      caption="A kernel SVM with a Gaussian kernel on two moons, fitted to all m training points and then refitted to its support vectors alone, the points with $\alpha_i > 0$. The solid ink contour is the boundary $f(x) = 0$ of the full fit and the dashed green contour that of the refit; they coincide. Support vectors are marked in ink. Every point outside the support set has $\alpha_i = 0$ and margin at least 1, so the refit classifies it correctly, even when the classes overlap and some support vectors are training errors. The compression bound with $k$ support vectors and no errors outside the set then applies. At the opening values $k = 32$ of $m = 200$, the test error is 0.035 for both fits, and the realisable compression bound with a union over $k$ is $(\ln \binom{200}{32} + \ln(200/0.05))/168 = 0.56$. Lower the noise to 0.1: $k$ falls to 13 and the bound to 0.29. Shorten the lengthscale to 0.1: the boundary wraps around individual points, $k$ rises to 141 of 200, the test error to 0.072, and the bound passes 1. A classifier that needs most of its sample to describe it gets no guarantee from compression."
     >
       <ResponsiveChart aspect={1.45} narrowAspect={1.2} build={build} />
     </FigureFrame>

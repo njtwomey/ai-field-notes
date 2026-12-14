@@ -78,11 +78,11 @@ export function FidGaussians() {
       width="fill"
       height="auto"
       title="The Fréchet distance between two Gaussians"
-      caption="FID fits a Gaussian to the features of real images and another to the features of generated ones, and measures the Fréchet distance between them. Here the features are two-dimensional so the Gaussians can be drawn: solid lines are 1σ contours, dashed 2σ. Drag the generated mean or change its spread. The mean term is the squared distance between centres; the covariance term is zero only when the covariances match, so shrinking the generated spread (as in mode collapse) is penalised even with identical means."
+      caption="FID fits a Gaussian to the features of real images and another to the features of generated ones, and measures the Fréchet distance between them. Here the features are two-dimensional so the Gaussians can be drawn: real in blue and generated in orange, solid lines are $1\sigma$ contours, dashed $2\sigma$. Drag the generated mean or change its spread. The mean term is the squared distance between centres; the covariance term is zero only when the covariances match, so shrinking the generated spread (as in mode collapse) is penalised even with identical means."
       controls={
         <>
           <NumberField
-            label="generated σ₁"
+            label="generated $\sigma_1$"
             value={s1}
             onChange={(v) => set({ s1: v })}
             min={0.1}
@@ -90,7 +90,7 @@ export function FidGaussians() {
             step={0.05}
           />
           <NumberField
-            label="generated σ₂"
+            label="generated $\sigma_2$"
             value={s2}
             onChange={(v) => set({ s2: v })}
             min={0.1}
@@ -98,7 +98,7 @@ export function FidGaussians() {
             step={0.05}
           />
           <NumberField
-            label="generated correlation ρ"
+            label="generated correlation $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={-0.95}

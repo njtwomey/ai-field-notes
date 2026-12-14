@@ -38,7 +38,7 @@ function risk(p: number, n: number, sigma2: number, cum: number[]) {
 
 const SIGNALS: { value: Signal; label: string }[] = [
   { value: 'spread', label: 'spread evenly' },
-  { value: 'decaying', label: 'decaying, βⱼ ∝ 1/j' },
+  { value: 'decaying', label: 'decaying, $\\beta_j \\propto 1/j$' },
 ]
 
 /** Test error of least squares against the number of features used, across the interpolation threshold p = n. */
@@ -69,7 +69,7 @@ export function DoubleDescent() {
       },
       { name: 'training error', x: ps, y: trains.map((v) => Math.max(v, 0.01)), colour: t.tab1, width: 2 },
       { name: 'predict zero', x: [1, D], y: [null0, null0], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-      { name: 'p = n', x: [values.n, values.n], y: [0.01, 100], colour: t.fg, width: 2, dash: 'dashed' },
+      { name: '$p = n$', x: [values.n, values.n], y: [0.01, 100], colour: t.fg, width: 2, dash: 'dashed' },
     ]
   }, [values.n, s2, cum, t])
 
@@ -79,7 +79,7 @@ export function DoubleDescent() {
     (fig: Figure) =>
       cartesian([lines(series)], {
         figure: fig,
-        x: { label: 'number of features p', limits: [1, D] },
+        x: { label: 'number of features $p$', limits: [1, D] },
         y: { label: 'mean squared error', limits: [0.01, 100], scale: 'log' },
       }),
     [series],
@@ -89,11 +89,11 @@ export function DoubleDescent() {
       width="fill"
       height="auto"
       title="Test error across the interpolation threshold"
-      caption="Least squares on the first p of 200 independent Gaussian features, from n training points; the true model uses all 200 features. Below p = n the fit is ordinary least squares; above it, the fit is the minimum-norm interpolant and the training error is zero. The curves are exact expectations. The test error peaks where the model first interpolates, then falls again. With the signal spread over all features, the largest model beats every small one; with a decaying signal it does not. Drag the p line or use the sliders."
+      caption="Least squares on the first $p$ of 200 independent Gaussian features, from $n$ training points; the true model uses all 200 features. Below $p = n$ the fit is ordinary least squares; above it, the fit is the minimum-norm interpolant and the training error is zero. The curves are exact expectations: test error in blue, training error in orange, and the error of predicting zero as the grey dashed line. The test error peaks where the model first interpolates, then falls again. With the signal spread over all features, the largest model beats every small one; with a decaying signal it does not. Drag the $p$ line or use the fields."
       controls={
         <>
           <NumberField
-            label="features used p"
+            label="features used $p$"
             value={values.p}
             onChange={(v) => set({ p: v })}
             min={1}
@@ -102,7 +102,7 @@ export function DoubleDescent() {
             integer
           />
           <NumberField
-            label="training points n"
+            label="training points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={10}
@@ -111,7 +111,7 @@ export function DoubleDescent() {
             integer
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0}
@@ -137,7 +137,15 @@ export function DoubleDescent() {
         narrowAspect={1.2}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={values.p} onChange={(v) => set({ p: v })} min={1} max={D} step={1} label="p" />
+          <DraggableLine
+            axis="x"
+            value={values.p}
+            onChange={(v) => set({ p: v })}
+            min={1}
+            max={D}
+            step={1}
+            label="$p$"
+          />
         }
       />
     </FigureFrame>

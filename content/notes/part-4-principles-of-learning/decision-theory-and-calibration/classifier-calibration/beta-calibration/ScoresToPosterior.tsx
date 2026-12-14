@@ -98,8 +98,8 @@ export function ScoresToPosterior() {
       cartesian(
         [
           lines([
-            { name: 'negatives π₀ p₀(s)', x: SCORE_GRID, y: r.neg, colour: t.tab0, width: 2, area: 0.15 },
-            { name: 'positives π₁ p₁(s)', x: SCORE_GRID, y: r.pos, colour: t.tab1, width: 2, area: 0.15 },
+            { name: 'negatives $\\pi_0 p_0(s)$', x: SCORE_GRID, y: r.neg, colour: t.tab0, width: 2, area: 0.15 },
+            { name: 'positives $\\pi_1 p_1(s)$', x: SCORE_GRID, y: r.pos, colour: t.tab1, width: 2, area: 0.15 },
           ]),
           points([
             { x: [query], y: [Math.min(at.neg, densityTop)], colour: t.tab0, size: 8 },
@@ -121,7 +121,7 @@ export function ScoresToPosterior() {
           lines([
             { name: 'identity', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, dash: 'dashed' },
             { name: 'best logistic map', x: SCORE_GRID, y: r.logisticCurve, colour: t.tab3, width: 2 },
-            { name: 'posterior P(y = 1 | s)', x: SCORE_GRID, y: r.posterior, colour: t.fg, width: 3 },
+            { name: 'posterior $P(y = 1 \\mid s)$', x: SCORE_GRID, y: r.posterior, colour: t.fg, width: 3 },
             { name: 'beta map from a, b, c', x: SCORE_GRID, y: r.betaCurve, colour: t.tab2, width: 2, dash: 'dashed' },
           ]),
           points([
@@ -169,7 +169,7 @@ export function ScoresToPosterior() {
       title="From two score distributions to the calibration map"
       caption={
         <MathText
-          text={`Left: the scores of each class, weighted by its prior: negatives $\\pi_0 p_0(s)$ (blue) and positives $\\pi_1 p_1(s)$ (orange). Right: the true posterior $P(y = 1 \\mid s) = \\pi_1 p_1(s) / (\\pi_1 p_1(s) + \\pi_0 p_0(s))$ (ink), the beta calibration map with $a$, $b$, $c$ computed from the shapes and the prior (green, dashed), and the best logistic calibration map $\\sigma(\\gamma s + \\delta)$ under the same scores (yellow). Change the shapes, the prior or the preset; drag the vertical line to move the score $s$ the readouts report. The opening state is an overconfident classifier: positives follow $\\Beta(1, 0.5)$ and pile up near 1, negatives follow $\\Beta(0.5, 1)$ and pile up near 0. Its posterior is the inverse sigmoid with $a = b = 0.5$ and $c = 0$, so a score of 0.9 means a 75% chance of a positive. The best logistic map is a sigmoid and reaches only 0.84 at $s = 1$, where the posterior reaches 1.`}
+          text={`Left: the scores of each class, weighted by its prior: negatives $\\pi_0 p_0(s)$ (blue) and positives $\\pi_1 p_1(s)$ (orange). Right: the true posterior $P(y = 1 \\mid s) = \\pi_1 p_1(s) / (\\pi_1 p_1(s) + \\pi_0 p_0(s))$ (ink), the beta calibration map with $a$, $b$, $c$ computed from the shapes and the prior (green, dashed), and the best logistic calibration map $\\sigma(\\gamma s + \\delta)$ under the same scores (amber). Change the shapes, the prior or the preset; drag the vertical line to move the score $s$ the readouts report. The opening state is an overconfident classifier: positives follow $\\Beta(1, 0.5)$ and pile up near 1, negatives follow $\\Beta(0.5, 1)$ and pile up near 0. Its posterior is the inverse sigmoid with $a = b = 0.5$ and $c = 0$, so a score of 0.9 means a 75% chance of a positive. The best logistic map is a sigmoid and reaches only 0.84 at $s = 1$, where the posterior reaches 1.`}
         />
       }
       controls={
@@ -183,12 +183,12 @@ export function ScoresToPosterior() {
             }}
             width="auto"
           />
-          {shape('positives α₁', 'alpha1')}
-          {shape('positives β₁', 'beta1')}
-          {shape('negatives α₀', 'alpha0')}
-          {shape('negatives β₀', 'beta0')}
+          {shape('positives $\\alpha_1$', 'alpha1')}
+          {shape('positives $\\beta_1$', 'beta1')}
+          {shape('negatives $\\alpha_0$', 'alpha0')}
+          {shape('negatives $\\beta_0$', 'beta0')}
           <NumberField
-            label="prior π₁ = P(y = 1)"
+            label="prior $\pi_1 = P(y = 1)$"
             value={prior}
             onChange={(v) => set({ prior: v })}
             min={0.05}
@@ -196,7 +196,7 @@ export function ScoresToPosterior() {
             step={0.01}
           />
           <NumberField
-            label="score s"
+            label="score $s$"
             value={query}
             onChange={(v) => set({ query: v })}
             min={0.01}

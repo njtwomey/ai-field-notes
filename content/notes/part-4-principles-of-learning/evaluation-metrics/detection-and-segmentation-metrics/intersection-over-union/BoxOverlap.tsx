@@ -52,7 +52,7 @@ export function BoxOverlap() {
           lines([
             outline('ground truth', truth, { colour: tk.tab0 }),
             outline('prediction', pred, { colour: tk.tab1 }),
-            outline('enclosing box C', o.enclosing, { colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' }),
+            outline('enclosing box $C$', o.enclosing, { colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' }),
             {
               x: [truthCentre[0], predCentre[0]],
               y: [truthCentre[1], predCentre[1]],
@@ -61,7 +61,7 @@ export function BoxOverlap() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x', limits: VIEW }, y: { label: 'y', limits: VIEW } },
+        { figure: fig, aspect: 'equal', x: { label: '$x$', limits: VIEW }, y: { label: '$y$', limits: VIEW } },
       ),
     [truth, pred, o.enclosing, truthCentre, predCentre, tk],
   )
@@ -94,7 +94,7 @@ export function BoxOverlap() {
       width="fill"
       height="auto"
       title="IoU and its variants"
-      caption="Drag the prediction's centre or its top-right corner, or the ground truth's centre. The dashed box is C, the smallest box enclosing both, and the line joins the two centres. The lower chart moves the prediction horizontally with its current size and height: IoU is flat at 0 once the boxes stop overlapping, so it gives no gradient, while GIoU, DIoU and CIoU keep falling with distance."
+      caption="Drag the prediction's centre or its top-right corner, or the ground truth's centre. The ground truth is blue and the prediction orange. The dashed box is $C$, the smallest box enclosing both, and the grey line joins the two centres. The second chart moves the prediction horizontally with its current size and height: IoU is flat at 0 once the boxes stop overlapping, so it gives no gradient, while GIoU, DIoU and CIoU keep falling with distance."
       readouts={[
         { label: 'IoU', value: formatNumber(o.iou) },
         { label: 'GIoU', value: formatNumber(o.giou) },

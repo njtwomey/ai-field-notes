@@ -111,7 +111,7 @@ export function DatasetBiasTaxonomyVisualizer() {
       width="fill"
       height="auto"
       title="Taxonomy of dataset bias and stages of entry across the ML lifecycle"
-      caption="Deconstructing sources of dataset bias (Suresh & Guttag 2021). Representation bias enters during cohort sampling when minority demographics are under-sampled, causing sharp error spikes on underrepresented populations (e.g. Buolamwini & Gebru 2018). Measurement bias enters when chosen feature/label proxies deviate systematically across groups. Aggregation bias occurs when distinct subgroup relationships are collapsed into a single global model. Crucially, historical bias resides in the real world: perfect sampling and measurement will still replicate past social disparities unless explicitly counter-weighted."
+      caption="Deconstructing sources of dataset bias (Suresh & Guttag 2021). Representation bias enters during cohort sampling when minority demographics are under-sampled, causing sharp error spikes on underrepresented populations (e.g. Buolamwini & Gebru 2018). Measurement bias enters when chosen feature/label proxies deviate systematically across groups. Aggregation bias occurs when distinct subgroup relationships are collapsed into a single global model. Historical bias resides in the real world: perfect sampling and measurement will still replicate past social disparities unless explicitly counter-weighted."
       controls={
         <>
           <Select

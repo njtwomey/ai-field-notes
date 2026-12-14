@@ -119,7 +119,7 @@ export function IdentifiabilityLinkageVisualizer() {
         ],
         {
           figure: fig,
-          title: 'Population cohort: uniquely identifiable (red) vs protected (blue)',
+          title: 'Population cohort: uniquely identifiable (orange) vs protected (blue)',
           x: { label: 'cohort population sample grid (horizontal index)', limits: [-1, 25] },
           y: { label: 'cohort population sample grid (vertical index)', limits: [-1, 42] },
         },
@@ -132,7 +132,7 @@ export function IdentifiabilityLinkageVisualizer() {
       width="fill"
       height="auto"
       title="Personal data and identifiability: quasi-identifiers and re-identification via linkage attacks"
-      caption="Evaluating re-identification risk in pseudo-anonymized datasets. While direct identifiers (names, SSNs) are removed, combinations of innocuous quasi-identifiers create unique combinations. In a standard population, combining Gender, 5-digit ZIP, and Date of Birth uniquely identifies 87% of individuals (red points), enabling re-identification by joining hospital records with public voter registries (Sweeney 1997)."
+      caption="Evaluating re-identification risk in pseudo-anonymized datasets. While direct identifiers (names, SSNs) are removed, combinations of innocuous quasi-identifiers create unique combinations. In a standard population, combining Gender, 5-digit ZIP, and Date of Birth uniquely identifies 87% of individuals (orange points; blue points share their combination with others), enabling re-identification by joining hospital records with public voter registries (Sweeney 1997)."
       controls={
         <>
           <Select

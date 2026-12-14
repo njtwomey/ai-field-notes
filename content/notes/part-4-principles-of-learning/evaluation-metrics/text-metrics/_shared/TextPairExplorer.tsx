@@ -40,8 +40,8 @@ const TITLES: Record<Focus, string> = {
 }
 
 const CAPTIONS: Record<Focus, string> = {
-  bleu: 'Edit the reference and the hypothesis, or pick an example. The bars are the clipped n-gram precisions p₁ to p₄; BLEU is their geometric mean times the brevity penalty. A single missing 4-gram match sends sentence-level BLEU to zero, which is why it is reported over a corpus or smoothed.',
-  chrf: 'Edit the reference and the hypothesis, or pick an example. The lines are the character n-gram precision and recall for n = 1 to 6, with spaces removed; chrF is the F_β score of their averages. Character n-grams give partial credit to a word with the right stem and the wrong ending.',
+  bleu: 'Edit the reference and the hypothesis, or pick an example. The bars are the clipped $n$-gram precisions $p_1$ to $p_4$; BLEU is their geometric mean times the brevity penalty. A single missing 4-gram match sends sentence-level BLEU to zero, which is why it is reported over a corpus or smoothed.',
+  chrf: 'Edit the reference and the hypothesis, or pick an example. The lines are the character $n$-gram precision (solid) and recall (dashed) for $n = 1$ to 6, with spaces removed; chrF is the $F_\\beta$ score of their averages. Character n-grams give partial credit to a word with the right stem and the wrong ending.',
   rouge:
     'Edit the reference and the hypothesis, or pick an example. ROUGE-1 and ROUGE-2 count shared unigrams and bigrams; ROUGE-L uses the longest common subsequence, which rewards words in the right order without requiring them to be adjacent.',
   wer: 'Edit the reference and the hypothesis, or pick an example. The alignment is the minimum-edit one: each reference word is matched, substituted or deleted, and extra hypothesis words are insertions. WER divides the edits by the reference length, so it exceeds 1 when the hypothesis is much longer.',
@@ -76,15 +76,15 @@ export function TextPairExplorer({ focus }: { focus: Focus }) {
           histogram([1, 2, 3, 4], {
             bins: [1, 2, 3, 4].flatMap((k) => [k - 0.4, k + 0.4]),
             weights: m.b.precisions,
-            name: 'clipped precision pₙ',
+            name: 'clipped precision $p_n$',
             colour: t.tab0,
             opacity: 1,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'n-gram order n', limits: [0.5, 4.5], ticks: { interval: 1 } },
-          y: { label: 'pₙ', limits: [0, 1] },
+          x: { label: '$n$-gram order', limits: [0.5, 4.5], ticks: { interval: 1 } },
+          y: { label: '$p_n$', limits: [0, 1] },
         },
       ),
     [m, t],
@@ -100,7 +100,7 @@ export function TextPairExplorer({ focus }: { focus: Focus }) {
         ],
         {
           figure: fig,
-          x: { label: 'character n-gram order n', limits: [1, 6], ticks: { interval: 1 } },
+          x: { label: 'character $n$-gram order', limits: [1, 6], ticks: { interval: 1 } },
           y: { label: 'score', limits: [0, 1] },
         },
       ),
@@ -118,7 +118,7 @@ export function TextPairExplorer({ focus }: { focus: Focus }) {
           <Select label="example" value={state.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
           {focus === 'chrf' && (
             <Choice
-              label="β (weight of recall)"
+              label="$\beta$ (weight of recall)"
               value={state.beta}
               options={BETAS}
               onChange={(v) => set({ beta: v })}

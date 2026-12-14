@@ -114,12 +114,12 @@ export function EceBias() {
       width="fill"
       height="auto"
       title="Binned calibration error is biased upwards"
-      caption="Histogram of the binned estimate over 200 simulated test sets of n cases each. The dashed line is the population calibration error of the model. At sharpness k = 1 the model is perfectly calibrated, so the true value is 0, yet every L1 estimate is positive; more bins and fewer cases make it worse. The debiased squared estimator subtracts each bin's estimated sampling variance and is centred near the truth."
+      caption="Histogram of the binned estimate over 200 simulated test sets of $n$ cases each. The dashed line is the population calibration error of the model. At sharpness $k = 1$ the model is perfectly calibrated, so the true value is 0, yet every L1 estimate is positive; more bins and fewer cases make it worse. The debiased squared estimator subtracts each bin's estimated sampling variance and is centred near the truth."
       controls={
         <>
           <Select label="estimator" value={state.est} options={ESTIMATORS} onChange={(v) => set({ est: v })} />
           <NumberField
-            label="model sharpness k"
+            label="model sharpness $k$"
             value={state.k}
             onChange={(v) => set({ k: v })}
             min={0.5}
@@ -127,7 +127,7 @@ export function EceBias() {
             step={0.05}
           />
           <NumberField
-            label="cases n"
+            label="cases $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={100}

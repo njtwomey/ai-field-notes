@@ -94,12 +94,12 @@ export function BetaMapShapes() {
         [
           lines([
             { name: 'identity', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, dash: 'dashed' },
-            { name: 'μ = 1/2', x: [0, 1], y: [0.5, 0.5], colour: t.muted, width: 1, dash: 'dotted' },
+            { name: '$\\mu = 1/2$', x: [0, 1], y: [0.5, 0.5], colour: t.muted, width: 1, dash: 'dotted' },
             ...(ends
               ? [
-                  { name: 'eᶜ sᵃ', x: SCORE_GRID, y: keepLow, colour: t.tab4, width: 1.5, dash: 'dashed' as const },
+                  { name: '$e^c s^a$', x: SCORE_GRID, y: keepLow, colour: t.tab4, width: 1.5, dash: 'dashed' as const },
                   {
-                    name: '1 − e⁻ᶜ (1 − s)ᵇ',
+                    name: '$1 - e^{-c} (1 - s)^b$',
                     x: SCORE_GRID,
                     y: keepHigh,
                     colour: t.tab5,
@@ -108,14 +108,14 @@ export function BetaMapShapes() {
                   },
                 ]
               : []),
-            { name: 'beta map μ(s)', x: SCORE_GRID, y: curves.mu, colour: t.tab2, width: 3 },
+            { name: 'beta map $\\mu(s)$', x: SCORE_GRID, y: curves.mu, colour: t.tab2, width: 3 },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'score s', limits: [0, 1] },
-          y: { label: 'calibrated probability μ(s)', limits: [0, 1] },
+          x: { label: 'score $s$', limits: [0, 1] },
+          y: { label: 'calibrated probability $\\mu(s)$', limits: [0, 1] },
         },
       )
     },
@@ -130,7 +130,7 @@ export function BetaMapShapes() {
             ...(ends
               ? [
                   {
-                    name: 'slope a',
+                    name: 'slope $a$',
                     x: [-Z_LIMIT, 0],
                     y: [-a * Z_LIMIT + c, c],
                     colour: t.tab4,
@@ -138,7 +138,7 @@ export function BetaMapShapes() {
                     dash: 'dashed' as const,
                   },
                   {
-                    name: 'slope b',
+                    name: 'slope $b$',
                     x: [0, Z_LIMIT],
                     y: [c, b * Z_LIMIT + c],
                     colour: t.tab5,
@@ -147,14 +147,14 @@ export function BetaMapShapes() {
                   },
                 ]
               : []),
-            { name: 'logit μ(s)', x: Z_GRID, y: curves.logOdds, colour: t.tab2, width: 3 },
+            { name: '$\\operatorname{logit} \\mu(s)$', x: Z_GRID, y: curves.logOdds, colour: t.tab2, width: 3 },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'logit s = ln(s / (1 − s))', limits: [-Z_LIMIT, Z_LIMIT] },
-          y: { label: 'logit μ(s)', limits: [-Z_LIMIT, Z_LIMIT] },
+          x: { label: '$\\operatorname{logit} s = \\ln(s / (1 - s))$', limits: [-Z_LIMIT, Z_LIMIT] },
+          y: { label: '$\\operatorname{logit} \\mu(s)$', limits: [-Z_LIMIT, Z_LIMIT] },
         },
       ),
     [curves, ends, a, b, c, t],
@@ -183,7 +183,14 @@ export function BetaMapShapes() {
           />
           <NumberField label="a" value={a} onChange={(v) => set({ a: v })} min={0} max={6} step={0.05} />
           <NumberField label="b" value={b} onChange={(v) => set({ b: v })} min={0} max={6} step={0.05} />
-          <NumberField label="midpoint m" value={m} onChange={(v) => set({ m: v })} min={0.02} max={0.98} step={0.01} />
+          <NumberField
+            label="midpoint $m$"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={0.02}
+            max={0.98}
+            step={0.01}
+          />
           <Toggle label="end approximations" value={ends} onChange={(v) => set({ ends: v })} />
         </>
       }
@@ -206,7 +213,7 @@ export function BetaMapShapes() {
               min={0.02}
               max={0.98}
               step={0.01}
-              label="midpoint m"
+              label="midpoint $m$"
             />
           }
         />

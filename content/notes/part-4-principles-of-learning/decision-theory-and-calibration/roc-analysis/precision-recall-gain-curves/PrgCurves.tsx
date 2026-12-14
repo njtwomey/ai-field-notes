@@ -46,7 +46,7 @@ export function PrgCurves() {
         [
           lines([
             {
-              name: 'baseline precision = π',
+              name: 'baseline precision $= \\pi$',
               x: [0, 1],
               y: [state.pi, state.pi],
               colour: t.muted,
@@ -68,7 +68,15 @@ export function PrgCurves() {
       cartesian(
         [
           lines([
-            { name: 'baseline F1 = π', x: [0, 1], y: [1, 0], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            {
+              name: 'baseline F1 $= \\pi$',
+              x: [0, 1],
+              y: [1, 0],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
             {
               name: 'PRG curve',
               x: r.inGain.map((q) => q.recG),
@@ -101,10 +109,10 @@ export function PrgCurves() {
       width="fill"
       height="auto"
       title="Precision-recall and precision-recall-gain curves"
-      caption="One classifier's thresholds, drawn in PR space (left) and PRG space (right) at prevalence π. The ringed point has the highest F1. The line through it is its F1 isometric: a hyperbola in PR space, but in PRG space a straight line of slope −1, so the F1-optimal point is where a line of slope −1 touches the curve. Change π: the PR baseline (precision = π) moves, while in PRG space the always-positive classifier stays at (1, 0)."
+      caption="One classifier's thresholds, drawn in PR space (left) and PRG space (right) at prevalence $\pi$. The ink point has the highest F1. The orange dashed line through it is its F1 isometric: a hyperbola in PR space, but in PRG space a straight line of slope −1, so the F1-optimal point is where a line of slope −1 touches the curve. Change $\pi$: the PR baseline (precision $= \pi$) moves, while in PRG space the always-positive classifier stays at (1, 0)."
       controls={
         <NumberField
-          label="prevalence π"
+          label="prevalence $\pi$"
           value={state.pi}
           onChange={(v) => set({ pi: v })}
           min={0.02}

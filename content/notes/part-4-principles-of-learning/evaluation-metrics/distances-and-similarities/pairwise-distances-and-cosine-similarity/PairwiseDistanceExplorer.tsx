@@ -261,7 +261,7 @@ export function PairwiseDistanceExplorer() {
           </ControlPanel>
         </div>
       }
-      caption="Geometry of distance functions in $\mathbb{R}^2$. Left: Candidate points A, B, C, D alongside draggable query point $q$. The red contour is the $L_p$ level set centered at $q$; as it expands, whichever candidate it touches first is the nearest neighbour. Drag $q$ or change $p$ to observe nearest-neighbour inversions: $L_1$ favours axis-aligned movements (penalising diagonals), $L_2$ treats all rotations symmetrically, and $L_\infty$ measures only the single worst coordinate. Right: The Minkowski unit ball $\{u : \|u\|_p \leq 1\}$, showing how increasing $p$ swells the geometry from the sharp $L_1$ diamond (encouraging sparse coordinate selection) to the isotropic $L_2$ sphere and the $L_\infty$ square."
+      caption="Geometry of distance functions in $\mathbb{R}^2$. Left: Candidate points A, B, C, D alongside draggable query point $q$. The ink contour is the $L_p$ level set centered at $q$; as it expands, whichever candidate it touches first is the nearest neighbour. Drag $q$ or change $p$ to observe nearest-neighbour inversions: $L_1$ favours axis-aligned movements (penalising diagonals), $L_2$ treats all rotations symmetrically, and $L_\infty$ measures only the single worst coordinate. Right: The Minkowski unit ball $\{u : \|u\|_p \leq 1\}$, showing how increasing $p$ swells the geometry from the sharp $L_1$ diamond (encouraging sparse coordinate selection) to the isotropic $L_2$ circle and the $L_\infty$ square."
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-2">

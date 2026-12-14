@@ -97,7 +97,7 @@ export function PercentageAsymmetry() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="skew of the target, σ of log"
+            label="skew of the target, $\sigma$ of log"
             value={s}
             onChange={(v) => set({ sigma: v })}
             min={0.1}

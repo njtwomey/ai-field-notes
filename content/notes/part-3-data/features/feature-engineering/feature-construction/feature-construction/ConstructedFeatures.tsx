@@ -21,20 +21,20 @@ import { add, item, mul, sin, square, stack, sub, take, toFlat, variance, type V
 const PANEL = 280
 
 const SETS = [
-  { value: 'raw', label: 'raw: x₁, x₂, x₃' },
+  { value: 'raw', label: 'raw: $x_1$, $x_2$, $x_3$' },
   { value: 'products', label: 'raw + pairwise products' },
-  { value: 'degree2', label: 'all monomials of degree ≤ 2' },
-  { value: 'degree3', label: 'all monomials of degree ≤ 3' },
-  { value: 'constructed', label: 'constructed: sin πx₁, x₂², x₃, x₁x₂' },
+  { value: 'degree2', label: 'all monomials of degree $\\le 2$' },
+  { value: 'degree3', label: 'all monomials of degree $\\le 3$' },
+  { value: 'constructed', label: 'constructed: $\\sin \\pi x_1$, $x_2^2$, $x_3$, $x_1 x_2$' },
 ] as const
 type SetKey = (typeof SETS)[number]['value']
 const SHORT = ['raw', '+ products', 'degree ≤ 2', 'degree ≤ 3', 'constructed']
 const positions = SETS.map((_, i) => i)
 
 const AGAINST = [
-  { value: 'x1', label: 'x₁' },
-  { value: 'x2', label: 'x₂' },
-  { value: 'x1x2', label: 'x₁x₂' },
+  { value: 'x1', label: '$x_1$' },
+  { value: 'x2', label: '$x_2$' },
+  { value: 'x1x2', label: '$x_1 x_2$' },
 ] as const
 
 const column = (x: Value, j: number) => take(x, j, 1)
@@ -174,13 +174,13 @@ export function ConstructedFeatures() {
       width="fill"
       height="auto"
       title="Constructing the features a linear model needs"
-      caption="The target is y = sin(πx₁) + x₂² + ½x₃ + γx₁x₂ + noise, with three independent inputs uniform on [−1, 1]. Each bar is the 5-fold cross-validated R² of ordinary least squares on one feature set built from the same three inputs. The constructed set has four features chosen from the target's structure; the degree-3 expansion reaches a similar score with nineteen. Right: the out-of-fold residuals of the chosen set against an input. A trend in the residuals is structure the features have not captured: a sine-shaped curve against x₁ and a slope against x₁x₂ for the raw features."
+      caption="The target is $y = \sin(\pi x_1) + x_2^2 + \tfrac{1}{2} x_3 + \gamma x_1 x_2$ plus noise, with three independent inputs uniform on $[-1, 1]$. Left: each bar is the 5-fold cross-validated $R^2$ of ordinary least squares on one feature set built from the same three inputs; the chosen set is blue and the others grey. The constructed set has four features chosen from the target's structure; the degree-3 expansion reaches a similar score with nineteen. Right: the out-of-fold residuals of the chosen set against an input. A trend in the residuals is structure the features have not captured: a sine-shaped curve against $x_1$ and a slope against $x_1 x_2$ for the raw features."
       controls={
         <>
           <Select label="feature set" value={features} options={SETS} onChange={(v) => set({ features: v })} />
           <Select label="residuals against" value={against} options={AGAINST} onChange={(v) => set({ against: v })} />
           <NumberField
-            label="interaction strength γ"
+            label="interaction strength $\gamma$"
             value={interaction}
             onChange={(v) => set({ interaction: v })}
             min={-2}

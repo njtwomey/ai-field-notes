@@ -99,7 +99,7 @@ export function DetectionPr() {
       width="fill"
       height="auto"
       title="Average precision for one class"
-      caption={`A detector's outputs for ${OBJECTS} objects, sorted by confidence and matched to ground truth at the IoU threshold: each object can be claimed once, so duplicates and background detections are false positives. Precision zigzags as recall grows; AP is the area under the dashed envelope, the best precision at each recall or higher. Raise the threshold to see strict localisation turn true positives into false ones. COCO's mAP averages the 101-point AP over thresholds 0.50 to 0.95.`}
+      caption={`A detector's outputs for ${OBJECTS} objects, sorted by confidence and matched to ground truth at the IoU threshold: each object can be claimed once, so duplicates and background detections are false positives. Precision zigzags as recall grows; AP is the area under the orange dashed envelope, the best precision at each recall or higher. Raise the threshold to see strict localisation turn true positives into false ones. COCO's mAP averages the 101-point AP over thresholds 0.50 to 0.95.`}
       controls={
         <>
           <NumberField

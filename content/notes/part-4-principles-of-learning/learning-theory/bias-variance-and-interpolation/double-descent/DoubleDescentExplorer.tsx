@@ -106,7 +106,7 @@ export function DoubleDescentExplorer() {
               dash: 'dashed',
             },
             {
-              name: 'interpolation threshold (p=n)',
+              name: 'interpolation threshold ($p = n$)',
               x: [n, n],
               y: [0, 3],
               colour: t.fg,
@@ -116,12 +116,12 @@ export function DoubleDescentExplorer() {
             },
           ]),
           ...(count > 0
-            ? [points([{ name: 'selected p', x: [currentP], y: [res.testError[at]], colour: t.tab0, size: 8 }])]
+            ? [points([{ name: 'selected $p$', x: [currentP], y: [res.testError[at]], colour: t.tab0, size: 8 }])]
             : []),
         ],
         {
           figure: fig,
-          x: { label: 'parameters p (number of features)', limits: P_RANGE },
+          x: { label: 'parameters $p$ (number of features)', limits: P_RANGE },
           y: { label: 'mean squared error', limits: [0, errTop] },
         },
       ),
@@ -151,7 +151,7 @@ export function DoubleDescentExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'slice direction t' }, y: { label: 'f(x)', limits: [-3, 3] } },
+        { figure: fig, x: { label: 'slice direction $t$' }, y: { label: '$f(x)$', limits: [-3, 3] } },
       )
     },
     [res, at, opacity, t],
@@ -167,7 +167,7 @@ export function DoubleDescentExplorer() {
       controls={
         <>
           <NumberField
-            label="Sample size n"
+            label="Sample size $n$"
             value={n}
             onChange={(v) => {
               set({ n: v })
@@ -181,7 +181,7 @@ export function DoubleDescentExplorer() {
           />
           <Select label="Feature type" options={FEATURE_KINDS} value={kind} onChange={(v) => set({ kind: v })} />
           <NumberField
-            label="Ridge penalty λ"
+            label="Ridge penalty $\lambda$"
             value={ridge}
             onChange={(v) => set({ ridge: v })}
             min={0}
@@ -190,7 +190,7 @@ export function DoubleDescentExplorer() {
             ladder={[0, 0.001, 0.01, 0.05]}
           />
           <NumberField
-            label="Current p"
+            label="Current $p$"
             value={currentP}
             onChange={select}
             min={res.features[0] ?? 1}
@@ -215,7 +215,7 @@ export function DoubleDescentExplorer() {
         { label: 'Train MSE', value: fmt(res.trainError[at]) },
         { label: 'Weight norm ‖w‖', value: fmt(res.weightNorm[at]) },
       ]}
-      caption="Left: test error (solid) and training error (dashed) across model capacity p, with a vertical guide at p = n. Right: cross-section of the true function (grey) and the fitted function (blue) along a 1-D slice. Near p = n, weights explode to interpolate noise; for p ≫ n, the minimum-norm solution stabilizes into a smooth interpolant."
+      caption="Left: test error (blue, solid) and training error (orange, dashed) across model capacity $p$, with a dashed vertical guide at $p = n$. Right: cross-section of the true function (grey) and the fitted function (blue) along a one-dimensional slice. Drag the $p$ line or play the sweep over $p$. Near $p = n$, the weights grow large to interpolate the noise; for $p \gg n$, the minimum-norm solution settles into a smooth interpolant."
     >
       <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
         <ResponsiveChart
@@ -224,7 +224,7 @@ export function DoubleDescentExplorer() {
           narrowAspect={380 / 280}
           narrowBelow={560}
           build={buildError}
-          overlay={<DraggableLine axis="x" value={currentP} onChange={select} label="p" />}
+          overlay={<DraggableLine axis="x" value={currentP} onChange={select} label="$p$" />}
         />
         <ResponsiveChart
           className="min-w-0"

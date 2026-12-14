@@ -177,7 +177,7 @@ export function DimensionalityReductionPreprocessingExplorer() {
       width="fill"
       height="auto"
       title="The variance-signal dissociation paradox in unsupervised preprocessing"
-      caption="The variance-signal dissociation paradox in unsupervised preprocessing. When uninformative noise generates large variance (horizontal X1), standard PCA selects PC1 as the dominant component (capturing over 80% of total variance) while completely discarding the low-variance vertical axis (PC2) containing the true target signal."
+      caption="The variance-signal dissociation paradox in unsupervised preprocessing. When uninformative noise generates large variance (horizontal $x_1$), standard PCA selects PC1 as the dominant component (capturing over 80% of total variance) while completely discarding the low-variance vertical axis (PC2) containing the true target signal."
       controls={
         <>
           <Select
@@ -187,7 +187,7 @@ export function DimensionalityReductionPreprocessingExplorer() {
             onChange={(v) => set({ projectionMethod: v })}
           />
           <NumberField
-            label="uninformative noise scale (X1 variance)"
+            label="uninformative noise scale ($x_1$ standard deviation)"
             value={values.noiseVarianceRatio}
             onChange={(v) => set({ noiseVarianceRatio: v })}
             min={1.5}

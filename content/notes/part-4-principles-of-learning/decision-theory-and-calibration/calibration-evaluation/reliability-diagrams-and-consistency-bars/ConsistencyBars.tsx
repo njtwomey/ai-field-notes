@@ -107,11 +107,11 @@ export function ConsistencyBars() {
       width="fill"
       height="auto"
       title="Reliability diagram with consistency bars"
-      caption="Dots are observed frequencies of positives in each bin, placed at the bin's mean prediction. Each vertical bar is the 5–95% range of observed frequencies you would see if the model were exactly calibrated, from resampling the labels 300 times from the model's own predictions. At sharpness k = 1 the model is calibrated and about one bin in ten falls outside its bar by chance. Raise k to make it overconfident, or lower the number of cases to see how wide the bars become."
+      caption="Dots are observed frequencies of positives in each bin, placed at the bin's mean prediction. Each vertical bar is the 5–95% range of observed frequencies you would see if the model were exactly calibrated, from resampling the labels 300 times from the model's own predictions. At sharpness $k = 1$ the model is calibrated and about one bin in ten falls outside its bar by chance. The opening $k = 1.4$ makes the model overconfident: dots inside their bar are blue, dots outside it orange. Lower the number of cases to see how wide the bars become."
       controls={
         <>
           <NumberField
-            label="model sharpness k"
+            label="model sharpness $k$"
             value={state.k}
             onChange={(v) => set({ k: v })}
             min={0.4}

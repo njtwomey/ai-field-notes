@@ -165,7 +165,7 @@ export function TemporalProfilingVisualizer() {
             integer
           />
           <NumberField
-            label="sensor recalibration shift magnitude (sigma)"
+            label="sensor recalibration shift magnitude ($\sigma$)"
             value={stepShift}
             onChange={(v) => set({ stepShift: v })}
             min={0.0}

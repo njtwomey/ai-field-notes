@@ -45,7 +45,7 @@ export function AggregationDiagram() {
       height="auto"
       exportFormats={[]}
       title="From a child table to features of an entity"
-      caption="Each training row is a customer at a cutoff time t₀, the moment the prediction is made. Only the customer's orders from before t₀, and within a window of length w, are kept. They are grouped by customer and summarised by aggregation functions, and the result is joined back to the customer as one row of features. Repeating this for several windows and functions gives a block of features per related table."
+      caption="Each training row is a customer at a cutoff time $t_0$, the moment the prediction is made. Only the customer's orders from before $t_0$, and within a window of length $w$, are kept. They are grouped by customer and summarised by aggregation functions, and the result is joined back to the customer as one row of features. Repeating this for several windows and functions gives a block of features per related table."
     >
       <Diagram
         spec={spec}

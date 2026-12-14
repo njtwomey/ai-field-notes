@@ -8,9 +8,9 @@ import { item } from 'omai-engine/tensor'
 type ShiftType = 'covariate' | 'concept' | 'label'
 
 const SHIFT_TYPE_OPTIONS: { value: ShiftType; label: string }[] = [
-  { value: 'covariate', label: 'Covariate Shift: P(X) shifts, P(Y|X) fixed' },
-  { value: 'concept', label: 'Concept Drift: P(Y|X) changes, P(X) fixed' },
-  { value: 'label', label: 'Label Shift: P(Y) changes, P(X|Y) fixed' },
+  { value: 'covariate', label: 'Covariate Shift: $P(X)$ shifts, $P(Y \\mid X)$ fixed' },
+  { value: 'concept', label: 'Concept Drift: $P(Y \\mid X)$ changes, $P(X)$ fixed' },
+  { value: 'label', label: 'Label Shift: $P(Y)$ changes, $P(X \\mid Y)$ fixed' },
 ]
 
 type Adaptation = 'none' | 'importance_weighted'
@@ -155,7 +155,7 @@ export function ShiftDriftTaxonomyExplorer() {
         [
           points([
             {
-              name: 'training class 0 (blue circles)',
+              name: 'training class 0',
               x: results.train0X,
               y: results.train0Y,
               colour: t.tab0,
@@ -164,7 +164,7 @@ export function ShiftDriftTaxonomyExplorer() {
           ]),
           points([
             {
-              name: 'training class 1 (orange circles)',
+              name: 'training class 1',
               x: results.train1X,
               y: results.train1Y,
               colour: t.tab1,
@@ -173,7 +173,7 @@ export function ShiftDriftTaxonomyExplorer() {
           ]),
           points([
             {
-              name: 'deployment test class 0 (purple squares)',
+              name: 'deployment test class 0',
               x: results.test0X,
               y: results.test0Y,
               colour: t.tab2,
@@ -182,7 +182,7 @@ export function ShiftDriftTaxonomyExplorer() {
           ]),
           points([
             {
-              name: 'deployment test class 1 (red squares)',
+              name: 'deployment test class 1',
               x: results.test1X,
               y: results.test1Y,
               colour: t.tab3,
@@ -202,8 +202,8 @@ export function ShiftDriftTaxonomyExplorer() {
         {
           figure: fig,
           title: 'Training observations versus deployment test distribution',
-          x: { label: 'feature space X₁ (with distribution displacement)', limits: [-3.5, 3.5] },
-          y: { label: 'feature space X₂', limits: [-2.5, 2.5] },
+          x: { label: 'feature space $x_1$ (with distribution displacement)', limits: [-3.5, 3.5] },
+          y: { label: 'feature space $x_2$', limits: [-2.5, 2.5] },
         },
       ),
     [results, t],
@@ -214,7 +214,7 @@ export function ShiftDriftTaxonomyExplorer() {
       width="fill"
       height="auto"
       title="The taxonomy of distribution shift: covariate shift, concept drift, and label shift"
-      caption="Evaluating machine learning estimators under the three canonical types of dataset shift. Under covariate shift (P(X) changes while P(Y|X) is invariant), the shift is detectable purely from unlabeled test inputs, and importance weighting w(x) = P_test(x)/P_train(x) can restore generalization. Under concept drift (P(Y|X) changes), unlabeled inputs appear identical, rendering the performance drop completely undetectable without new ground-truth labels."
+      caption="Evaluating machine learning estimators under the three canonical types of dataset shift. Under covariate shift ($P(X)$ changes while $P(Y \mid X)$ is invariant), the shift is detectable purely from unlabeled test inputs, and importance weighting $w(x) = P_{\text{test}}(x) / P_{\text{train}}(x)$ can restore generalization. Under concept drift ($P(Y \mid X)$ changes), unlabeled inputs appear identical, rendering the performance drop completely undetectable without new ground-truth labels."
       controls={
         <>
           <Select
@@ -224,7 +224,7 @@ export function ShiftDriftTaxonomyExplorer() {
             onChange={(v) => set({ shiftType: v })}
           />
           <NumberField
-            label="shift magnitude delta"
+            label="shift magnitude $\delta$"
             value={values.shiftSeverity}
             onChange={(v) => set({ shiftSeverity: v })}
             min={0.0}

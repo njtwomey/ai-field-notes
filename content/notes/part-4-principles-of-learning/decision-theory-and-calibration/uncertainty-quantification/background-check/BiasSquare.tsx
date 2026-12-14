@@ -115,7 +115,7 @@ export function BiasSquare() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'μ(0)', limits: [0, 1] }, y: { label: 'μ(1)', limits: [0, 1] } },
+        { figure: fig, x: { label: '$\\mu(0)$', limits: [0, 1] }, y: { label: '$\\mu(1)$', limits: [0, 1] } },
       ),
     [state.mu0, state.mu1, t],
   )
@@ -140,7 +140,7 @@ export function BiasSquare() {
       width="fill"
       height="auto"
       title="What each background bias rejects"
-      caption="Every point of the square is an affine background bias (μ(0), μ(1)) for two Gaussian classes on a line, with outliers from a wider Gaussian centred between them. Left: the share of foreground cases each bias rejects. Right: the share of outliers it rejects. Drag the marker on either map. The left edge, μ(0) = 0, is Chow's rule: it rejects foreground and outliers alike by ambiguity alone. The bottom edge, μ(1) = 0, rejects by density. The diagonal is the constant bias."
+      caption="Every point of the square is an affine background bias $(\mu(0), \mu(1))$ for two Gaussian classes on a line, with outliers from a wider Gaussian centred between them. Left: the share of foreground cases each bias rejects. Right: the share of outliers it rejects. Drag the marker on either map. The left edge, $\mu(0) = 0$, is Chow's rule: it rejects foreground and outliers alike by ambiguity alone. The bottom edge, $\mu(1) = 0$, rejects by density. The diagonal is the constant bias."
       controls={
         <>
           <NumberField

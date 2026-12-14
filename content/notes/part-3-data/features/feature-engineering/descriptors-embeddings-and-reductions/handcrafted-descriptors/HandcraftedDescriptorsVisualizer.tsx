@@ -126,7 +126,7 @@ export function HandcraftedDescriptorsVisualizer() {
       width="fill"
       height="auto"
       title="Deterministic hand-built statistical and dynamical signal descriptors"
-      caption="Interactive calculation of hand-built time-series descriptors (statistical moments, zero-crossing rate, peak-to-peak amplitude, and lag-1 autocorrelation). These deterministic transforms reduce high-dimensional raw telemetry into lightweight, interpretable features that separate signal dynamics without requiring neural training."
+      caption="Hand-built time-series descriptors (statistical moments, zero-crossing rate, peak-to-peak amplitude, and lag-1 autocorrelation) computed on one simulated signal. These deterministic transforms reduce high-dimensional raw telemetry into lightweight, interpretable features that separate signal dynamics without requiring neural training."
       controls={
         <>
           <Select
@@ -136,7 +136,7 @@ export function HandcraftedDescriptorsVisualizer() {
             onChange={(v) => set({ signalType: v })}
           />
           <NumberField
-            label="additive noise sigma"
+            label="additive noise $\sigma$"
             value={values.noiseLevel}
             onChange={(v) => set({ noiseLevel: v })}
             min={0.0}

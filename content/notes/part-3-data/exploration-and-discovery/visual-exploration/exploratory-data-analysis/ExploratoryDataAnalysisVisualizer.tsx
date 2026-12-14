@@ -158,7 +158,7 @@ export function ExploratoryDataAnalysisVisualizer() {
       width="fill"
       height="auto"
       title="Exploratory Data Analysis: Geometry Beyond Summary Statistics"
-      caption="EDA reveals geometric realities that summary statistics conceal—demonstrated by Anscombe's quartet, KDE bandwidth smoothing sensitivity, and heteroscedastic fan shapes."
+      caption="Exploratory plots show shapes that summary statistics conceal, in three views chosen in the menu: Anscombe's quartet, the sensitivity of a kernel density estimate to its bandwidth, and heteroscedastic fan shapes."
       controls={
         <>
           <Select
@@ -174,7 +174,7 @@ export function ExploratoryDataAnalysisVisualizer() {
             onChange={(v) => set({ anscombeSet: v })}
           />
           <NumberField
-            label="KDE bandwidth factor (h / h_silverman)"
+            label="KDE bandwidth factor ($h / h_{\text{Silverman}}$)"
             value={kdeSmoothing}
             onChange={(v) => set({ kdeSmoothing: v })}
             min={0.3}

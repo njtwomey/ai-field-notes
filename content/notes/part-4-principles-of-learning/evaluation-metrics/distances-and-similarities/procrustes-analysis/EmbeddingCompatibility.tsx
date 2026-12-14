@@ -119,7 +119,7 @@ export function EmbeddingCompatibility() {
       width="fill"
       height="auto"
       title="Realigning a retrained embedding"
-      caption="Ten shared items in an old embedding (one colour) and a newly retrained one (the other), related by an unknown rotation plus small per-item noise. Toggle alignment to fit R from all ten and watch it snap into place. With alignment off, drag the highlighted item to give it real drift instead of noise: alignment still realigns everything else, but that item's gap does not close."
+      caption="Ten shared items in an old embedding (blue) and a newly retrained one (orange), related by an unknown rotation plus small per-item noise; grey lines join each item's two positions. Toggle alignment to fit the rotation $R$ from all ten and watch it snap into place. With alignment off, drag the ink handle on one item to give it real drift instead of noise: alignment still realigns everything else, but that item's gap does not close."
       controls={
         <>
           <NumberField

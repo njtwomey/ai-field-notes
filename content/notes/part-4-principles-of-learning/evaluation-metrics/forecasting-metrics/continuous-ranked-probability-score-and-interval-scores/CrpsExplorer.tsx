@@ -42,11 +42,11 @@ export function CrpsExplorer() {
         [
           lines([
             { name: 'squared gap (area = CRPS)', x: Z, y: left.gap, colour: tk.tab2, width: 2, area: true },
-            { name: 'forecast cdf F(z)', x: Z, y: left.cdf, colour: tk.tab0, width: 2 },
+            { name: 'forecast cdf $F(z)$', x: Z, y: left.cdf, colour: tk.tab0, width: 2 },
             { name: 'observation step', x: [-4, y, y, 4], y: [0, 0, 1, 1], colour: tk.tab1, width: 2, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'z', limits: [-4, 4] }, y: { label: 'probability', limits: [0, 1.05] } },
+        { figure: fig, x: { label: '$z$', limits: [-4, 4] }, y: { label: 'probability', limits: [0, 1.05] } },
       ),
     [left, y, tk],
   )
@@ -74,11 +74,11 @@ export function CrpsExplorer() {
       width="fill"
       height="auto"
       title="The continuous ranked probability score"
-      caption="The forecast is a normal distribution centred at 0. Left: its cdf, and the step function that jumps at the observed value; the CRPS is the area under their squared difference. Drag the observation. Right: both scores as the forecast's spread changes, for the current observation. The log score punishes a forecast too narrow for the observation far more sharply; the CRPS changes gently and stays in the units of the data."
+      caption="The forecast is a normal distribution centred at 0. Left: its cdf (blue), and the dashed step function that jumps at the observed value; the CRPS is the green area under their squared difference. Drag the observation line. Right: both scores as the forecast's spread changes, for the current observation; drag the spread line. The log score punishes a forecast too narrow for the observation far more sharply; the CRPS changes gently and stays in the units of the data."
       controls={
         <>
           <NumberField
-            label="forecast spread σ"
+            label="forecast spread $\sigma$"
             value={s}
             onChange={(v) => set({ sigma: v })}
             min={0.1}
@@ -86,7 +86,7 @@ export function CrpsExplorer() {
             step={0.05}
           />
           <NumberField
-            label="observation y"
+            label="observation $y$"
             value={y}
             onChange={(v) => set({ obs: v })}
             min={-3.5}

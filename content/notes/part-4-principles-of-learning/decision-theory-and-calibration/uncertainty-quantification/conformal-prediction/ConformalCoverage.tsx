@@ -74,12 +74,12 @@ export function ConformalCoverage() {
             },
           ]),
           lines([
-            { name: 'model f(x)', x: XS, y: XS.map(mean), colour: t.fg, width: 2 },
-            { name: 'upper f(x) + q̂', x: XS, y: XS.map((x) => mean(x) + halfWidth), colour: t.tab0, width: 2 },
-            { name: 'lower f(x) − q̂', x: XS, y: XS.map((x) => mean(x) - halfWidth), colour: t.tab0, width: 2 },
+            { name: 'model $f(x)$', x: XS, y: XS.map(mean), colour: t.fg, width: 2 },
+            { name: 'upper $f(x) + \\hat{q}$', x: XS, y: XS.map((x) => mean(x) + halfWidth), colour: t.tab0, width: 2 },
+            { name: 'lower $f(x) - \\hat{q}$', x: XS, y: XS.map((x) => mean(x) - halfWidth), colour: t.tab0, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 6] }, y: { label: 'y', limits: [-2.5, 4.5] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 6] }, y: { label: '$y$', limits: [-2.5, 4.5] } },
       ),
     [test, halfWidth, t],
   )
@@ -88,9 +88,9 @@ export function ConformalCoverage() {
       cartesian(
         [
           lines([
-            { name: 'Beta(n + 1 − l, l)', x: COV, y: r.density, colour: t.tab1, width: 2, area: true },
+            { name: '$\\mathrm{Beta}(n + 1 - l, l)$', x: COV, y: r.density, colour: t.tab1, width: 2, area: true },
             {
-              name: 'target 1 − α',
+              name: 'target $1 - \\alpha$',
               x: [1 - state.alpha, 1 - state.alpha],
               y: [0, top],
               colour: t.muted,
@@ -115,11 +115,11 @@ export function ConformalCoverage() {
       width="fill"
       height="auto"
       title="Split conformal intervals and their coverage"
-      caption="Left: test points and the conformal interval f(x) ± q̂, where q̂ is the ⌈(n + 1)(1 − α)⌉-th smallest absolute residual on n calibration points. Right: the distribution of the coverage you get for a random calibration set, Beta(n + 1 − l, l) with l = ⌊(n + 1)α⌋; the dashed line is the target 1 − α and the dot the coverage of this calibration set on 3000 test points. Change the seed to redraw the calibration set. Coverage holds on average over x but not in each region: the noise grows with x."
+      caption="Left: test points (grey) and the conformal interval $f(x) \pm \hat{q}$ (blue), where $\hat{q}$ is the $\lceil (n + 1)(1 - \alpha) \rceil$-th smallest absolute residual on $n$ calibration points. Right: the distribution of the coverage you get for a random calibration set, $\mathrm{Beta}(n + 1 - l, l)$ with $l = \lfloor (n + 1)\alpha \rfloor$ (orange); the dashed line is the target $1 - \alpha$ and the ink dot the coverage of this calibration set on 3000 test points. Change the seed to redraw the calibration set. Coverage holds on average over $x$ but not in each region: the noise grows with $x$."
       controls={
         <>
           <NumberField
-            label="miscoverage α"
+            label="miscoverage $\alpha$"
             value={state.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.02}
@@ -127,7 +127,7 @@ export function ConformalCoverage() {
             step={0.01}
           />
           <NumberField
-            label="calibration points n"
+            label="calibration points $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={10}

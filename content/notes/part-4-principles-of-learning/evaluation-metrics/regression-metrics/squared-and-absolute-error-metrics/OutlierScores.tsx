@@ -81,7 +81,7 @@ export function OutlierScores() {
       width="fill"
       height="auto"
       title="One prediction, six scores"
-      caption="Each point is a prediction plotted against the true value; the dashed line is perfect prediction. Drag the white point. Mean squared error, R², Pearson's r and the concordance coefficient all react sharply when it leaves the line, because they square the miss. Mean absolute error grows only in proportion. Spearman's ρ changes only when the point's rank among the predictions changes. Values in brackets are the scores without the movable point."
+      caption="Each point is a prediction plotted against the true value; the dashed line is perfect prediction. Drag the movable prediction. Mean squared error, $R^2$, Pearson's $r$ and the concordance coefficient all react sharply when it leaves the line, because they square the miss. Mean absolute error grows only in proportion. Spearman's $\rho$ changes only when the point's rank among the predictions changes. Values in brackets are the scores without the movable point."
       controls={
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (

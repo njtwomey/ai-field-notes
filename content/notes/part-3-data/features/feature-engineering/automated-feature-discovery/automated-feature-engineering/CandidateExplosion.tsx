@@ -79,7 +79,7 @@ export function CandidateExplosion() {
       width="fill"
       height="auto"
       title="More candidate features than rows"
-      caption={`Friedman's first benchmark: the target depends non-linearly on 5 inputs, and the others are noise. All monomials up to a degree are generated from the standardised inputs, as a blind generator would, and fitted by ridge regression. Training R² (grey) is measured on the rows each fold was fitted on; cross-validated R² (coloured) on the held-out rows. Each fold trains on ${trainingRows} rows. Once the candidates outnumber the training rows, the training fit becomes nearly perfect while the held-out score falls; more rows or a larger ridge penalty move the turning point.`}
+      caption={`Friedman's first benchmark: the target depends non-linearly on 5 inputs, and the others are noise. All monomials up to a degree are generated from the standardised inputs, as a blind generator would, and fitted by ridge regression. Training $R^2$ (grey) is measured on the rows each fold was fitted on; cross-validated $R^2$ (blue) on the held-out rows. Each fold trains on ${trainingRows} rows. Once the candidates outnumber the training rows, the training fit becomes nearly perfect while the held-out score falls; more rows or a larger ridge penalty move the turning point.`}
       controls={
         <>
           <NumberField

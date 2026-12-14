@@ -11,8 +11,8 @@ type ModelTypeOption = 'linear_raw' | 'binned_cross' | 'hashed_cross'
 
 const MODEL_TYPE_OPTIONS: { value: ModelTypeOption; label: string }[] = [
   { value: 'linear_raw', label: 'linear model without crosses (additive only)' },
-  { value: 'binned_cross', label: 'binned feature cross (K × K grid bins)' },
-  { value: 'hashed_cross', label: 'hashed feature cross (B hash buckets)' },
+  { value: 'binned_cross', label: 'binned feature cross ($K \\times K$ grid bins)' },
+  { value: 'hashed_cross', label: 'hashed feature cross ($B$ hash buckets)' },
 ]
 
 export function FeatureCrossesExplorer() {
@@ -195,8 +195,8 @@ export function FeatureCrossesExplorer() {
         {
           figure: fig,
           title: 'XOR feature space and observation classes',
-          x: { label: 'feature X₁', limits: [-2.5, 2.5] as [number, number] },
-          y: { label: 'feature X₂', limits: [-2.5, 2.5] as [number, number] },
+          x: { label: 'feature $x_1$', limits: [-2.5, 2.5] as [number, number] },
+          y: { label: 'feature $x_2$', limits: [-2.5, 2.5] as [number, number] },
         },
       ),
     [results, t],
@@ -207,7 +207,7 @@ export function FeatureCrossesExplorer() {
       width="fill"
       height="auto"
       title="Non-linear decision boundaries via binned and hashed feature crosses"
-      caption="Evaluating linear models on a 2D non-linear XOR checkerboard. A standard linear model without crosses can only learn a planar hyperplane, capping accuracy at 50%. Discretizing continuous coordinates and constructing Cartesian crosses (bin(X₁) × bin(X₂)) creates K² synthetic terms, allowing a linear model to learn independent cell weights and achieve 100% accuracy. Hashing crosses into B fixed buckets bounds memory at scale, trading mild collision noise for constant storage."
+      caption="Evaluating linear models on a 2D non-linear XOR checkerboard. A standard linear model without crosses can only learn a planar hyperplane, capping accuracy at 50%. Discretizing continuous coordinates and constructing Cartesian crosses ($\mathrm{bin}(x_1) \times \mathrm{bin}(x_2)$) creates $K^2$ synthetic terms, allowing a linear model to learn independent cell weights and achieve 100% accuracy. Hashing crosses into $B$ fixed buckets bounds memory at scale, trading mild collision noise for constant storage."
       controls={
         <>
           <Select
@@ -217,7 +217,7 @@ export function FeatureCrossesExplorer() {
             onChange={(v) => set({ modelType: v })}
           />
           <NumberField
-            label="bins per dimension K"
+            label="bins per dimension $K$"
             value={values.numBins}
             onChange={(v) => set({ numBins: v })}
             min={2}
@@ -226,7 +226,7 @@ export function FeatureCrossesExplorer() {
             integer
           />
           <NumberField
-            label="hash table size B"
+            label="hash table size $B$"
             value={values.hashBuckets}
             onChange={(v) => set({ hashBuckets: v })}
             min={4}

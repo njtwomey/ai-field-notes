@@ -125,7 +125,7 @@ export function CalibrationMaps() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'raw score s', limits: [0, 1] },
+          x: { label: 'raw score $s$', limits: [0, 1] },
           y: { label: 'calibrated probability', limits: [0, 1] },
         },
       ),
@@ -137,7 +137,7 @@ export function CalibrationMaps() {
       width="fill"
       height="auto"
       title="Three calibration maps on the same data"
-      caption="A simulated model reports a distorted version of each case's true probability. The thick line is the true calibration map from raw score to probability; dots are the observed frequencies of the calibration set in ten bins. Logistic (Platt) calibration fits a sigmoid in the score, isotonic calibration a step function, beta calibration the family σ(a ln s − b ln(1 − s) + c). Log losses are on a separate test set of 4000 cases. Try a calibrated model: beta and isotonic stay near the diagonal, logistic cannot. Shrink the calibration set to see isotonic overfit."
+      caption="A simulated model reports a distorted version of each case's true probability. The ink line is the true calibration map from raw score to probability; grey dots are the observed frequencies of the calibration set in ten bins. Logistic (Platt) calibration (blue) fits a sigmoid in the score, isotonic calibration (orange) a step function, beta calibration (green) the family $\sigma(a \ln s - b \ln(1 - s) + c)$. Log losses are on a separate test set of 4000 cases. Set the model distortion to none: beta and isotonic stay near the diagonal, logistic cannot. Shrink the calibration set to see isotonic overfit."
       controls={
         <>
           <Choice

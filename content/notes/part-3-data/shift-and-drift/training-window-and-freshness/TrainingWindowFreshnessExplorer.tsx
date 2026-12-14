@@ -9,14 +9,14 @@ type WeightingScheme = 'rectangular' | 'exponential'
 
 const WEIGHTING_SCHEME_OPTIONS: { value: WeightingScheme; label: string }[] = [
   { value: 'rectangular', label: 'Uniform sliding window (hard cutoff)' },
-  { value: 'exponential', label: 'Exponential recency weighting (gamma = 0.94)' },
+  { value: 'exponential', label: 'Exponential recency weighting ($\\gamma = 0.94$)' },
 ]
 
 type RegimeBreak = 'none' | 'structural_break'
 
 const REGIME_BREAK_OPTIONS: { value: RegimeBreak; label: string }[] = [
   { value: 'none', label: 'Smooth gradual drift' },
-  { value: 'structural_break', label: 'Sudden regime shift at t = 50' },
+  { value: 'structural_break', label: 'Sudden regime shift at $t = 50$' },
 ]
 
 export function TrainingWindowFreshnessExplorer() {
@@ -156,7 +156,7 @@ export function TrainingWindowFreshnessExplorer() {
         {
           figure: fig,
           title: 'Historical telemetry, structural breaks, and windowed estimator',
-          x: { label: 'historical time index t (current time T = 80)', limits: [0, 80] },
+          x: { label: 'historical time index $t$ (current time $T = 80$)', limits: [0, 80] },
           y: { label: 'time series value / prediction', limits: [-2.5, 3.0] },
         },
       ),
@@ -168,7 +168,7 @@ export function TrainingWindowFreshnessExplorer() {
       width="fill"
       height="auto"
       title="Training window length and data freshness: the temporal bias-variance trade-off"
-      caption="Evaluating training window length under temporal distribution shifts. A short window (W < 20) minimizes stale data bias but suffers high estimation variance from small sample size. A long window (W > 60) pools abundant samples but introduces stale historical bias, especially across structural regime shifts. Exponential recency weighting discounts obsolete history, stabilizing predictions across regime breaks."
+      caption="Evaluating training window length under temporal distribution shifts. A short window ($W < 20$) minimizes stale data bias but suffers high estimation variance from small sample size. A long window ($W > 60$) pools abundant samples but introduces stale historical bias, especially across structural regime shifts. Exponential recency weighting discounts obsolete history, stabilizing predictions across regime breaks."
       controls={
         <>
           <NumberField

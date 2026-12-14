@@ -69,12 +69,19 @@ export function CostCurve() {
         [
           lines([
             { name: 'expected cost', x: THRESHOLDS, y: curve, colour: t.tab0, width: 2 },
-            { name: 'optimal threshold p*', x: [pStar, pStar], y: [0, top], colour: t.tab1, width: 2, dash: 'dashed' },
+            {
+              name: 'optimal threshold $p^*$',
+              x: [pStar, pStar],
+              y: [0, top],
+              colour: t.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'decision threshold on p', limits: [0, 1] },
+          x: { label: 'decision threshold on $p$', limits: [0, 1] },
           y: { label: 'expected cost per decision', limits: [0, top] },
         },
       ),
@@ -86,11 +93,11 @@ export function CostCurve() {
       width="fill"
       height="auto"
       title="Expected cost against the threshold"
-      caption="Each simulated example gets a calibrated probability p of being positive and is flagged when p is at least the threshold. The curve is the average cost per decision; correct decisions cost nothing. The dashed line is Elkan's optimal threshold p* = c₁₀ / (c₁₀ + c₀₁), which sits at the bottom of the curve whatever the base rate or the classifier's quality. Drag the threshold, or change the costs and watch p* move."
+      caption="Each simulated example gets a calibrated probability $p$ of being positive and is flagged when $p$ is at least the threshold. The blue curve is the average cost per decision; correct decisions cost nothing. The orange dashed line is Elkan's optimal threshold $p^* = c_{10} / (c_{10} + c_{01})$, which sits at the bottom of the curve whatever the base rate or the classifier's quality. Drag the threshold line, or change the costs and watch $p^*$ move."
       controls={
         <>
           <NumberField
-            label="false-positive cost c₁₀"
+            label="false-positive cost $c_{10}$"
             value={state.fp}
             onChange={(v) => set({ fp: v })}
             min={1}
@@ -99,7 +106,7 @@ export function CostCurve() {
             integer
           />
           <NumberField
-            label="false-negative cost c₀₁"
+            label="false-negative cost $c_{01}$"
             value={state.fn}
             onChange={(v) => set({ fn: v })}
             min={1}
@@ -108,7 +115,7 @@ export function CostCurve() {
             integer
           />
           <NumberField
-            label="base rate P(j = 1)"
+            label="base rate $P(j = 1)$"
             value={state.base}
             onChange={(v) => set({ base: v })}
             min={0.01}

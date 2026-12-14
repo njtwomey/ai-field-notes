@@ -27,14 +27,22 @@ export function KlInversion() {
       cartesian(
         [
           lines([
-            { name: 'm · kl(0 ‖ p)', x: GRID, y: zero, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-            { name: 'm · kl(q̂ ‖ p)', x: GRID, y: curve, colour: t.tab0, width: 2 },
+            {
+              name: '$m \\cdot \\mathrm{kl}(0 \\,\\|\\, p)$',
+              x: GRID,
+              y: zero,
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: '$m \\cdot \\mathrm{kl}(\\hat{q} \\,\\|\\, p)$', x: GRID, y: curve, colour: t.tab0, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'true Gibbs risk p', limits: [0, P_MAX] },
-          y: { label: 'm · kl(q̂ ‖ p) in nats', limits: [0, BUDGET_MAX] },
+          x: { label: 'true Gibbs risk $p$', limits: [0, P_MAX] },
+          y: { label: '$m \\cdot \\mathrm{kl}(\\hat{q} \\,\\|\\, p)$ in nats', limits: [0, BUDGET_MAX] },
         },
       ),
     [curve, zero, t],
@@ -46,7 +54,7 @@ export function KlInversion() {
       title="Reading a kl bound off the divergence curve"
       controls={
         <NumberField
-          label="training examples m"
+          label="training examples $m$"
           value={m}
           onChange={(v) => set({ m: v })}
           min={100}
@@ -61,7 +69,7 @@ export function KlInversion() {
         { label: 'budget', value: `${fmt(budget)} nats` },
         { label: 'c = budget / m', value: fmt(budget / m) },
       ]}
-      caption="The solid curve is m · kl(q̂ ‖ p), where kl is the Kullback–Leibler divergence between Bernoulli laws with means q̂ and p, as a function of the unknown true Gibbs risk p. The dashed curve is the same for q̂ = 0. The kl form of the PAC-Bayes bound says that, with probability at least 1 − δ, the true risk p lies where the curve is at or below the horizontal budget KL(Q‖P) + ln(2√m/δ). The bound on p is where the curve crosses the budget to the right of q̂. Drag the vertical line to change q̂ and the horizontal line to change the budget; a larger m steepens both curves. At the opening values (q̂ = 0.05, m = 10,000, and a budget of 50 + 8.3 = 58.3 nats from KL(Q‖P) = 50 and δ = 0.05) the crossing is at p = 0.077, while the McAllester form q̂ + √(budget/(2m)) gives 0.104. For q̂ = 0 the crossing is at p = 0.0058, about budget/m itself rather than √(budget/(2m)) = 0.054: near zero empirical risk the kl form gives a rate of 1/m instead of 1/√m."
+      caption="The solid blue curve is $m \cdot \mathrm{kl}(\hat{q} \,\|\, p)$, where kl is the Kullback–Leibler divergence between Bernoulli laws with means $\hat{q}$ and $p$, as a function of the unknown true Gibbs risk $p$. The dashed grey curve is the same for $\hat{q} = 0$. The kl form of the PAC-Bayes bound says that, with probability at least $1 - \delta$, the true risk $p$ lies where the curve is at or below the horizontal budget $\mathrm{KL}(Q \,\|\, P) + \ln(2\sqrt{m}/\delta)$. The bound on $p$ is where the curve crosses the budget to the right of $\hat{q}$. Drag the vertical line to change $\hat{q}$ and the horizontal line to change the budget; a larger $m$ steepens both curves. At the opening values ($\hat{q} = 0.05$, $m = 10{,}000$, and a budget of 50 + 8.3 = 58.3 nats from $\mathrm{KL}(Q \,\|\, P) = 50$ and $\delta = 0.05$) the crossing is at $p = 0.077$, while the McAllester form $\hat{q} + \sqrt{\text{budget}/(2m)}$ gives 0.104. For $\hat{q} = 0$ the crossing is at $p = 0.0058$, about $\text{budget}/m$ itself rather than $\sqrt{\text{budget}/(2m)} = 0.054$: near zero empirical risk the kl form gives a rate of $1/m$ instead of $1/\sqrt{m}$."
     >
       <ResponsiveChart
         aspect={720 / 340}
@@ -69,7 +77,15 @@ export function KlInversion() {
         build={build}
         overlay={
           <>
-            <DraggableLine axis="x" value={q} onChange={(v) => set({ q: v })} min={0} max={0.2} step={0.01} label="q̂" />
+            <DraggableLine
+              axis="x"
+              value={q}
+              onChange={(v) => set({ q: v })}
+              min={0}
+              max={0.2}
+              step={0.01}
+              label="$\hat{q}$"
+            />
             <DraggableLine
               axis="y"
               value={budget}

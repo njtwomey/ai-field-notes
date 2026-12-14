@@ -63,13 +63,13 @@ export function RejectBand() {
           lines([{ name: 'posterior', x: X, y: post, colour: t.tab0, width: 2 }]),
           band([{ name: 'reject band', x: [bandLo, bandHi], lower: [0, 0], upper: [1, 1], colour: t.tab2 }]),
           lines([
-            { name: 'd', x: [-3, 5], y: [state.d, state.d], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: '$d$', x: [-3, 5], y: [state.d, state.d], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'score x', limits: [-3, 5] },
-          y: { label: 'P(y = 1 | x)', limits: [0, 1] },
+          x: { label: 'score $x$', limits: [-3, 5] },
+          y: { label: '$P(y = 1 \\mid x)$', limits: [0, 1] },
         },
       ),
     [post, bandLo, bandHi, state.d, t],
@@ -95,11 +95,11 @@ export function RejectBand() {
       width="fill"
       height="auto"
       title="Rejecting the least certain cases"
-      caption="Left: the posterior P(y = 1 | x) for two unit-variance Gaussian classes with equal priors. Cases whose larger class probability is below 1 − d fall in the shaded band and are rejected. Drag the horizontal line at 1 − d, or use the slider. Right: the error rate against the reject rate as d varies from 0.5 (no rejection) towards 0. The marked point is the current d; the curve's slope there equals −d."
+      caption="Left: the posterior $P(y = 1 \mid x)$ for two unit-variance Gaussian classes with equal priors. Cases whose larger class probability is below $1 - d$ fall in the shaded band and are rejected. Drag the horizontal line at $1 - d$, or set the rejection cost $d$ in its field. Right: the error rate against the reject rate as $d$ varies from 0.5 (no rejection) towards 0. The ink point is the current $d$; the curve's slope there equals $-d$."
       controls={
         <>
           <NumberField
-            label="rejection cost d"
+            label="rejection cost $d$"
             value={state.d}
             onChange={(v) => set({ d: v })}
             min={0.01}
@@ -136,7 +136,7 @@ export function RejectBand() {
               onChange={(y) => set({ d: snapD(1 - y) })}
               min={0.5}
               max={0.99}
-              label="accept above 1 − d"
+              label="accept above $1 - d$"
             />
           }
         />

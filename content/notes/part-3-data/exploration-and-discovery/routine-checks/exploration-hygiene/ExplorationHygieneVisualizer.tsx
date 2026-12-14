@@ -71,7 +71,7 @@ export function ExplorationHygieneVisualizer() {
           ]),
           lines([
             {
-              name: 'Hygienic Cold-Storage Benchmark (Alpha = 5%)',
+              name: 'Hygienic Cold-Storage Benchmark ($\\alpha$ = 5%)',
               x: results.kGrid,
               y: results.hygienicCurve,
               colour: t.tab0,
@@ -104,7 +104,7 @@ export function ExplorationHygieneVisualizer() {
       width="fill"
       height="auto"
       title="Exploration Hygiene: The Garden of Forking Paths and Data Snooping"
-      caption="When an analyst inspects the full dataset before splitting, decisions regarding outlier clipping, binning, and feature selection are unconsciously optimized to fit test rows. As the number of exploratory forks K increases, finding spurious patterns becomes almost certain."
+      caption="When an analyst inspects the full dataset before splitting, decisions regarding outlier clipping, binning, and feature selection are unconsciously optimized to fit test rows. As the number of exploratory forks $K$ increases, finding spurious patterns becomes almost certain."
       controls={
         <>
           <Select
@@ -114,7 +114,7 @@ export function ExplorationHygieneVisualizer() {
             onChange={(v) => set({ hygieneProtocol: v })}
           />
           <NumberField
-            label="exploratory decisions / feature transformations tested (K)"
+            label="exploratory decisions / feature transformations tested ($K$)"
             value={values.forkingPaths}
             onChange={(v) => set({ forkingPaths: v })}
             min={1}

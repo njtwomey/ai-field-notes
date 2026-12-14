@@ -64,7 +64,7 @@ export function RocPrCurves({
         [
           lines([
             {
-              name: 'chance (precision = π)',
+              name: 'chance (precision $= \\pi$)',
               x: [0, 1],
               y: [pi, pi],
               colour: tk.muted,
@@ -93,20 +93,20 @@ export function RocPrCurves({
       title={title}
       caption={
         caption ??
-        'Scores are N(0, 1) for negatives and N(d, 1) for positives. Left: the ROC curve, true-positive rate against false-positive rate over all thresholds. Right: precision against recall. Drag the operating point along the ROC curve to move the threshold. Lower the prevalence: the ROC curve and AUROC do not move, while precision and average precision fall.'
+        'Scores are $\\mathcal{N}(0, 1)$ for negatives and $\\mathcal{N}(d, 1)$ for positives. Left: the ROC curve (blue), true-positive rate against false-positive rate over all thresholds. Right: precision against recall (orange). Drag the operating point along the ROC curve to move the threshold. Lower the prevalence: the ROC curve and AUROC do not move, while precision and average precision fall.'
       }
       controls={
         <>
           <NumberField
-            label="prevalence π"
+            label="prevalence $\pi$"
             value={pi}
             onChange={(v) => set({ pi: v })}
             min={0.01}
             max={0.5}
             step={0.01}
           />
-          <NumberField label="separation d" value={d} onChange={(v) => set({ d: v })} min={0} max={4} step={0.1} />
-          <NumberField label="threshold t" value={t} onChange={(v) => set({ t: v })} min={-4} max={8} step={0.01} />
+          <NumberField label="separation $d$" value={d} onChange={(v) => set({ d: v })} min={0} max={4} step={0.1} />
+          <NumberField label="threshold $t$" value={t} onChange={(v) => set({ t: v })} min={-4} max={8} step={0.01} />
         </>
       }
       readouts={[

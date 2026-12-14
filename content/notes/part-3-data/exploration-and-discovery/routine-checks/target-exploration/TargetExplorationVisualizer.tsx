@@ -147,7 +147,7 @@ export function TargetExplorationVisualizer() {
       width="fill"
       height="auto"
       title="Target Variable Diagnostic Explorer"
-      caption="Interactive exploration of target characteristics: zero-inflation & skewness transformations, temporal base-rate regime shifts, and single-feature leakage screening."
+      caption="Three diagnostics of a target variable, chosen in the menu: zero inflation and skewness, temporal base-rate shifts, and single-feature leakage screening."
       controls={
         <>
           <Select
@@ -157,7 +157,7 @@ export function TargetExplorationVisualizer() {
             onChange={(v) => set({ probeMode: v })}
           />
           <NumberField
-            label="zero-inflation % (point mass at y=0)"
+            label="zero-inflation % (point mass at $y = 0$)"
             value={zeroInflation}
             onChange={(v) => set({ zeroInflation: v })}
             min={0}

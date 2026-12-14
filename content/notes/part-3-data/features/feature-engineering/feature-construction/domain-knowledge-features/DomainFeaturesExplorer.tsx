@@ -171,8 +171,8 @@ export function DomainFeaturesExplorer() {
         {
           figure: fig,
           title: 'Fitted model curve across training and extrapolation regions',
-          x: { label: 'continuous feature X (with extrapolation boundary)', limits: [-3.0, 3.0] as [number, number] },
-          y: { label: 'physical response Y', limits: [-2.0, 6.0] as [number, number] },
+          x: { label: 'continuous feature $x$ (with extrapolation boundary)', limits: [-3.0, 3.0] as [number, number] },
+          y: { label: 'physical response $y$', limits: [-2.0, 6.0] as [number, number] },
         },
       ),
     [results, values, t],
@@ -183,7 +183,7 @@ export function DomainFeaturesExplorer() {
       width="fill"
       height="auto"
       title="B-spline basis feature expansion versus polynomial features"
-      caption="Comparing feature construction strategies for non-linear domain processes. A raw linear model underfits non-linear physical response curves. High-degree polynomial expansions (x, x², x³, x⁴) fit training data but suffer from Runge's phenomenon, exploding uncontrollably outside training boundaries. B-spline feature expansions construct local piecewise-polynomial basis functions with knots, providing high-fidelity smooth approximation and linear stability at domain boundaries."
+      caption="Comparing feature construction strategies for non-linear domain processes. A raw linear model underfits non-linear physical response curves. High-degree polynomial expansions ($x$, $x^2$, $x^3$, $x^4$) fit training data but suffer from Runge's phenomenon, exploding uncontrollably outside training boundaries. B-spline feature expansions construct local piecewise-polynomial basis functions with knots, providing high-fidelity smooth approximation and linear stability at domain boundaries."
       controls={
         <>
           <Select

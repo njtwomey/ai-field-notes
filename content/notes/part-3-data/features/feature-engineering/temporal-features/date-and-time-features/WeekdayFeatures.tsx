@@ -77,7 +77,7 @@ export function WeekdayFeatures() {
       width="fill"
       height="auto"
       title="Weekday features for a daily series"
-      caption="A daily series with a linear trend and a weekly cycle made of two harmonics, so the weekly shape is not a single sine wave. Least squares is fitted on the first sixteen weeks (coloured points) and scored on the last four (grey points). With elapsed days only, the model fits the trend and misses the cycle. The weekday as one number 0 to 6 forces the weekly effect to be a straight line from Monday to Sunday. Six indicator columns, one per weekday after Monday, let each weekday have its own level and capture any weekly shape."
+      caption="A daily series with a linear trend and a weekly cycle made of two harmonics, so the weekly shape is not a single sine wave. Least squares is fitted on the first sixteen weeks (blue points) and scored on the last four (grey points); the ink line is the fit and its forecast. With elapsed days only, the model fits the trend and misses the cycle. The weekday as one number 0 to 6 forces the weekly effect to be a straight line from Monday to Sunday. Six indicator columns, one per weekday after Monday, let each weekday have its own level and capture any weekly shape."
       controls={
         <>
           <Select label="features" value={encoding} options={ENCODINGS} onChange={(v) => set({ encoding: v })} />

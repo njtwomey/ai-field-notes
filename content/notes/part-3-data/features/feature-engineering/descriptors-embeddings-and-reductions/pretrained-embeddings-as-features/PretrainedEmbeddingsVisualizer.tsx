@@ -140,7 +140,7 @@ export function PretrainedEmbeddingsVisualizer() {
       width="fill"
       height="auto"
       title="Frozen pretrained embeddings: dimension compression and upstream version drift"
-      caption="Interactive exploration of frozen pretrained embeddings. Reducing 768-d embeddings to 32 principal components speeds up GBDT split evaluation by ~12x with negligible loss in accuracy. However, upstream encoder version changes without downstream re-training cause immediate coordinate misalignment and catastrophic accuracy collapse."
+      caption="Frozen pretrained embeddings used as features for a downstream model. Reducing 768-d embeddings to 32 principal components speeds up GBDT split evaluation by ~12x with negligible loss in accuracy. However, upstream encoder version changes without downstream re-training cause immediate coordinate misalignment and catastrophic accuracy collapse."
       controls={
         <>
           <Select
